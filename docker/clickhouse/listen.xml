@@ -1,0 +1,4 @@
+<!-- Listen on IPv4 only: the default (::) fails where Docker has IPv6 disabled, e.g. Docker Desktop on Windows. -->
+<clickhouse>
+  <listen_host>0.0.0.0</listen_host>
+</clickhouse>

@@ -57,11 +57,13 @@ services:
       CLICKHOUSE_PASSWORD: crm
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     ports: ["8123:8123"]
-    volumes: [clickhouse:/var/lib/clickhouse]
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+      - ./docker/clickhouse/listen.xml:/etc/clickhouse-server/config.d/listen.xml:ro
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep -q Ok"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok"]
       interval: 3s
       retries: 20
 
@@ -147,6 +149,12 @@ services:
       migrate: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
       temporal: { condition: service_started }
+
+  # Back office (es-MX) at http://localhost:8080
+  web:
+    build: { context: ., target: web }
+    ports: ["8080:80"]
+    depends_on: [api]
 
 volumes:
   temporal:

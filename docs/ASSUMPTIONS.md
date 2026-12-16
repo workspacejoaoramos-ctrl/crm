@@ -27,3 +27,6 @@ Cada item aqui é uma decisão tomada sem informação confirmada. Revise antes 
 | A21 | "Entrada em segmento" é detectada no recálculo periódico (15 min). Se alguém recalcular o segmento manualmente, quem entrou nesse recálculo não dispara a jornada. | Entradas perdidas em casos raros. | `refreshSegmentEntryJourneys` |
 | A22 | Pausar uma jornada impede novas entradas; quem já está dentro continua até o fim. | Para interromper envios em andamento, pausar o canal na marca. | `journeys.status` |
 | A23 | Temporal roda no modo de desenvolvimento (SQLite) no docker-compose. Produção usa cluster próprio ou Temporal Cloud. | — | `docker-compose.yml` |
+| A24 | O back office usa um token compartilhado (`ADMIN_TOKEN`), sem usuários, papéis nem trilha de auditoria por pessoa. Antes de produção: SSO e permissões (quem pode publicar jornada, mexer em bônus e no pie legal). | Qualquer pessoa com o token altera tudo. | `apps/web/src/lib/api.ts`, `apps/api/src/admin/auth.ts` |
+| A25 | A interface é só desktop (a partir de 1280 px). Em telas menores ela funciona, mas o editor de jornadas fica apertado. | — | `apps/web` |
+| A26 | O pie legal padrão e o horário de 08:00 a 21:00 são referência, não parecer jurídico. A tela avisa quando o horário sai desse intervalo. | Validar com assessor em jogos e sorteios. | `apps/web/src/pages/Settings.tsx` |

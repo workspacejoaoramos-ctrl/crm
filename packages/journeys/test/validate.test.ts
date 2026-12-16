@@ -26,7 +26,7 @@ describe("journey validation", () => {
 
   it("reports node config errors in Spanish, per node", () => {
     const r = validateJourney({ ...valid, nodes: [valid.nodes[0], { id: "m", type: "send_email", config: { text: "" } }] });
-    expect(r.issues).toContainEqual({ severity: "error", nodeId: "m", message: "Falta el asunto" });
+    expect(r.issues).toContainEqual({ severity: "error", nodeId: "m", code: "subject_missing", message: "Falta el asunto" });
   });
 
   it("rejects cycles, unknown ports and double connections", () => {

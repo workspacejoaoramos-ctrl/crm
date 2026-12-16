@@ -20,7 +20,14 @@ export function journeyRoutes(app: FastifyInstance, deps: { pool: Pool; temporal
   app.get<{ Params: { brand: string } }>("/brands/:brand/journeys", async (req) => {
     const { rows } = await pool.query(
       `SELECT j.id, j.name, j.description, j.status, j.updated_at AS "updatedAt", v.version AS "activeVersion",
+              j.created_at AS "createdAt",
               (SELECT n->>'type' FROM jsonb_array_elements(j.draft->'nodes') n WHERE n->>'type' LIKE 'trigger_%' LIMIT 1) AS "triggerType",
+              (SELECT n->'config' FROM jsonb_array_elements(j.draft->'nodes') n WHERE n->>'type' LIKE 'trigger_%' LIMIT 1) AS "triggerConfig",
+              (SELECT COALESCE(sum((b->>'percent')::numeric), 0)::float FROM jsonb_array_elements(j.draft->'nodes') n,
+                      jsonb_array_elements(CASE WHEN n->>'type' = 'split' THEN n->'config'->'branches' ELSE '[]'::jsonb END) b
+                WHERE (b->>'control')::boolean IS TRUE) AS "controlPercent",
+              (SELECT count(*)::int FROM journey_runs r WHERE r.journey_id = j.id AND r.entered_at > now() - interval '7 days') AS "entered7d",
+              (SELECT count(*)::int FROM journey_runs r WHERE r.journey_id = j.id AND r.entered_at > now() - interval '7 days' AND r.converted_at IS NOT NULL) AS "converted7d",
               (SELECT count(*)::int FROM journey_runs r WHERE r.journey_id = j.id) AS "entered",
               (SELECT count(*)::int FROM journey_runs r WHERE r.journey_id = j.id AND r.status = 'running') AS "running",
               (SELECT count(*)::int FROM journey_runs r WHERE r.journey_id = j.id AND r.converted_at IS NOT NULL) AS "converted"
@@ -34,7 +41,7 @@ export function journeyRoutes(app: FastifyInstance, deps: { pool: Pool; temporal
   app.get<{ Params: { brand: string; id: string } }>("/brands/:brand/journeys/:id", async (req, reply) => {
     const j = (
       await pool.query(
-        `SELECT j.id, j.name, j.description, j.status, j.draft AS graph, j.settings, j.active_version_id AS "activeVersionId", v.version AS "activeVersion"
+        `SELECT j.id, j.name, j.description, j.status, j.draft AS graph, j.settings, j.active_version_id AS "activeVersionId", v.version AS "activeVersion", j.created_at AS "createdAt"
            FROM journeys j LEFT JOIN journey_versions v ON v.id = j.active_version_id WHERE j.brand_id = $1 AND j.id = $2`,
         [req.params.brand, req.params.id],
       )

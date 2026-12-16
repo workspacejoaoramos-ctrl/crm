@@ -65,6 +65,11 @@ depósitos, apostas, estornos e autoexclusões, enviados pela API de ingestão r
 docker compose run --rm api node apps/simulator/dist/main.js --players 2000 --api http://api:3000 --key <chave>
 ```
 
+Back office (interface em es-MX): http://localhost:8080 depois do `docker compose up`. Para desenvolver a interface com
+recarga automática, rode `pnpm --filter @crm/web dev` (http://localhost:5173, usa a API em `localhost:3000`; outra
+URL via `API_URL`). Telas: jornadas com editor visual e contadores ao vivo, segmentos com prévia do público,
+jogadores (perfil, consentimentos, mensagens), envios e bloqueios, e regras de marca e cumprimento.
+
 API do back office (autenticação provisória por token, `ADMIN_TOKEN`; SSO fica para depois):
 
 ```bash
@@ -103,3 +108,4 @@ pnpm install && pnpm build && pnpm test
 | `apps/simulator` | Gerador de dados fictícios da operação |
 | `packages/journeys` | Definição, validação e catálogo de nós das jornadas; agendas do Temporal |
 | `apps/journeys` | Worker do Temporal (interpretador de jornadas) e consumidor de gatilhos |
+| `apps/web` | Back office em React (es-MX): jornadas (React Flow), segmentos, jogadores, envios, marca |
