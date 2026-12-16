@@ -23,6 +23,7 @@ beforeAll(async () => {
     unsubscribeSecret: "s",
     ch: createClickHouse(process.env.TEST_CLICKHOUSE_URL ?? "http://crm:crm@localhost:8123/crm_test"),
     adminToken: "admin-token",
+    temporal: null,
     publish: async (events) => void published.push(...events),
     publishSend: async (r) => void sends.push(...r),
   });
@@ -159,5 +160,45 @@ describe("back office API", () => {
     const res = await app.inject({ method: "GET", url: "/admin/v1/brands/marca-mx/players/seg-1", headers: auth });
     expect(res.json().contacts).toMatchObject({ email: "se***@example.mx", phone: "+525******78" });
     expect(res.json().segments.map((s: { name: string }) => s.name)).toEqual(["Depositantes"]);
+  });
+});
+
+describe("journeys API", () => {
+  const auth = { authorization: "Bearer admin-token" };
+  const base = "/admin/v1/brands/marca-mx/journeys";
+  const graph = {
+    nodes: [
+      { id: "t", type: "trigger_event", position: { x: 0, y: 0 }, config: { eventType: "player_registered" } },
+      { id: "m", type: "send_email", position: { x: 0, y: 120 }, config: { subject: "Bienvenido", text: "Hola" } },
+    ],
+    edges: [{ id: "e1", source: "t", sourcePort: "next", target: "m" }],
+  };
+
+  it("saves drafts, refuses to publish invalid ones and publishes versions", async () => {
+    const created = await app.inject({ method: "POST", url: base, headers: auth, payload: { name: "Bienvenida", graph: { nodes: [], edges: [] } } });
+    expect(created.statusCode).toBe(201);
+    const id = created.json().id;
+    const invalid = await app.inject({ method: "POST", url: `${base}/${id}/publish`, headers: auth });
+    expect(invalid.statusCode).toBe(422);
+    expect(invalid.json().issues[0].message).toBe("La jornada necesita un disparador");
+
+    await app.inject({ method: "PUT", url: `${base}/${id}`, headers: auth, payload: { name: "Bienvenida", graph } });
+    const v1 = await app.inject({ method: "POST", url: `${base}/${id}/publish`, headers: auth });
+    expect(v1.json().version).toBe(1);
+    const v2 = await app.inject({ method: "POST", url: `${base}/${id}/publish`, headers: auth });
+    expect(v2.json().version).toBe(2);
+
+    const list = await app.inject({ method: "GET", url: base, headers: auth });
+    expect(list.json()[0]).toMatchObject({ name: "Bienvenida", status: "active", activeVersion: 2, triggerType: "trigger_event", entered: 0 });
+
+    const paused = await app.inject({ method: "POST", url: `${base}/${id}/status`, headers: auth, payload: { status: "paused" } });
+    expect(paused.json()).toEqual({ status: "paused" });
+    const stats = await app.inject({ method: "GET", url: `${base}/${id}/stats`, headers: auth });
+    expect(stats.json().totals).toEqual({ entered: 0, running: 0, completed: 0, converted: 0 });
+  });
+
+  it("serves the node catalog in Spanish", async () => {
+    const res = await app.inject({ method: "GET", url: "/admin/v1/journey-nodes", headers: auth });
+    expect(res.json().wait_event).toMatchObject({ label: "Esperar evento", ports: { event: "Ocurrió", timeout: "Venció el plazo" } });
   });
 });

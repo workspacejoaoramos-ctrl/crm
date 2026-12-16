@@ -11,7 +11,7 @@ TypeScript ponta a ponta, tudo rodando localmente com docker-compose.
 | Postgres | Configuração, perfil e estado quente do jogador, ledger de idempotência | entrega 1 |
 | ClickHouse | Histórico completo de eventos para segmentos comportamentais | entrega 1 (escrita) |
 | Redis | Contadores de limite de envio por jogador e por marca | entrega 2 |
-| Temporal | Execução durável das jornadas (esperas de dias, esperar evento com prazo) | entrega 4 |
+| Temporal | Execução durável das jornadas, campanhas programadas e recálculo de segmentos | entrega 4 |
 
 ## Princípio central
 

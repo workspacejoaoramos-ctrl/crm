@@ -13,6 +13,8 @@ COPY packages/messaging/package.json packages/messaging/
 COPY apps/dispatcher/package.json apps/dispatcher/
 COPY apps/simulator/package.json apps/simulator/
 COPY packages/segments/package.json packages/segments/
+COPY packages/journeys/package.json packages/journeys/
+COPY apps/journeys/package.json apps/journeys/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build && pnpm prune --prod --ignore-scripts

@@ -7,6 +7,7 @@ x-app-env: &app-env
   KAFKA_BROKERS: kafka:9092
   KAFKA_PARTITIONS: "12"
   REDIS_URL: redis://redis:6379
+  TEMPORAL_ADDRESS: temporal:7233
   LOG_LEVEL: info
   # Development only. Production must set its own secret.
   UNSUBSCRIBE_SECRET: dev-unsubscribe-secret-change-me
@@ -79,6 +80,15 @@ services:
     image: axllent/mailpit:v1.27
     ports: ["8025:8025", "1025:1025"]
 
+  # Temporal development server (SQLite, with the Web UI at http://localhost:8233).
+  # Production uses a Temporal cluster or Temporal Cloud.
+  temporal:
+    image: temporalio/temporal:1.5.1
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
+    user: root
+    ports: ["7233:7233", "8233:8233"]
+    volumes: [temporal:/data]
+
   migrate:
     build: .
     command: ["node", "packages/db/dist/migrate-cli.js"]
@@ -99,6 +109,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
+      temporal: { condition: service_started }
 
   worker:
     build: .
@@ -127,7 +138,18 @@ services:
       kafka: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  journeys:
+    build: .
+    command: ["node", "apps/journeys/dist/main.js"]
+    environment: *app-env
+    restart: on-failure
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      temporal: { condition: service_started }
+
 volumes:
+  temporal:
   redis:
   postgres:
   kafka:

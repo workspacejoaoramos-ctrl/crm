@@ -24,7 +24,12 @@ jornadas / API ──► Kafka (crm.send.v1) ──► dispatcher ──► regr
 Segmentação: condições de perfil (Postgres) e de atividade em janela de tempo (ClickHouse), combinadas em grupos E/OU
 com até 10 níveis; associação materializada em `segment_members`, com quem entrou e quem saiu a cada recálculo.
 
-Próxima entrega: jornadas no Temporal.
+Jornadas: cada jogador numa jornada é uma execução durável no Temporal (esperas de dias, "esperar evento com prazo",
+divisão A/B com grupo de controle, condição de perfil, etiquetas, webhook, bônus com orçamento diário, conversão).
+Os gatilhos leem `crm.events.processed.v1`, publicado pelo worker de ingestão depois de aplicar o evento ao perfil,
+e todo envio passa pelo dispatcher. A interface do Temporal fica em http://localhost:8233.
+
+Próxima entrega: front end do back office.
 Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), suposições em [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)
 e o contrato de eventos em [docs/EVENTS.md](docs/EVENTS.md).
 
@@ -74,7 +79,7 @@ docker compose run --rm -v $PWD/repep.csv:/repep.csv dispatcher node apps/dispat
 
 ## Testes
 
-Os testes de integração usam Postgres, Redis e ClickHouse reais (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`;
+Os testes de integração usam Postgres, Redis e ClickHouse reais, e o servidor de testes do Temporal (baixado automaticamente, ou `TEMPORAL_TEST_SERVER_PATH`) (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`;
 `TEST_REDIS_URL`, padrão `redis://localhost:6379/15`).
 
 ```bash
@@ -96,3 +101,5 @@ pnpm install && pnpm build && pnpm test
 | `apps/dispatcher` | Orquestrador de envio: único componente que fala com provedores |
 | `packages/segments` | Definição, compilação e avaliação de segmentos |
 | `apps/simulator` | Gerador de dados fictícios da operação |
+| `packages/journeys` | Definição, validação e catálogo de nós das jornadas; agendas do Temporal |
+| `apps/journeys` | Worker do Temporal (interpretador de jornadas) e consumidor de gatilhos |
