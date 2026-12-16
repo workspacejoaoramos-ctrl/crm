@@ -96,22 +96,32 @@ async function applyAggregates(
   occurredAt: string,
   sign: 1 | -1,
 ): Promise<void> {
-  const signed = amount * sign;
+  // Named placeholders, numbered per statement: Postgres rejects parameters a statement does not use.
   const sql: Record<string, string> = {
-    deposit: `deposit_count = deposit_count + $2, deposit_total = deposit_total + $3,
-              first_deposit_at = CASE WHEN $2 > 0 THEN LEAST(first_deposit_at, $4::timestamptz) ELSE first_deposit_at END,
-              last_deposit_at  = CASE WHEN $2 > 0 THEN GREATEST(last_deposit_at, $4::timestamptz) ELSE last_deposit_at END`,
-    withdrawal: `withdrawal_count = withdrawal_count + $2, withdrawal_total = withdrawal_total + $3`,
-    casino_bet: `bet_count = bet_count + $2, bet_total = bet_total + $3,
-                 last_bet_at = CASE WHEN $2 > 0 THEN GREATEST(last_bet_at, $4::timestamptz) ELSE last_bet_at END`,
-    sports_bet: `bet_count = bet_count + $2, bet_total = bet_total + $3,
-                 last_bet_at = CASE WHEN $2 > 0 THEN GREATEST(last_bet_at, $4::timestamptz) ELSE last_bet_at END`,
-    casino_win: `win_total = win_total + $3`,
-    sports_settlement: `win_total = win_total + $3`,
+    deposit: `deposit_count = deposit_count + :sign, deposit_total = deposit_total + :amount,
+              first_deposit_at = CASE WHEN :sign > 0 THEN LEAST(first_deposit_at, :at) ELSE first_deposit_at END,
+              last_deposit_at  = CASE WHEN :sign > 0 THEN GREATEST(last_deposit_at, :at) ELSE last_deposit_at END`,
+    withdrawal: `withdrawal_count = withdrawal_count + :sign, withdrawal_total = withdrawal_total + :amount`,
+    casino_bet: `bet_count = bet_count + :sign, bet_total = bet_total + :amount,
+                 last_bet_at = CASE WHEN :sign > 0 THEN GREATEST(last_bet_at, :at) ELSE last_bet_at END`,
+    sports_bet: `bet_count = bet_count + :sign, bet_total = bet_total + :amount,
+                 last_bet_at = CASE WHEN :sign > 0 THEN GREATEST(last_bet_at, :at) ELSE last_bet_at END`,
+    casino_win: `win_total = win_total + :amount`,
+    sports_settlement: `win_total = win_total + :amount`,
   };
   const set = sql[type];
   if (!set) return;
-  await db.query(`UPDATE players SET ${set}, updated_at = now() WHERE id = $1`, [playerId, sign, signed, occurredAt]);
+  const values = { sign: [sign, "int"], amount: [amount * sign, "numeric"], at: [occurredAt, "timestamptz"] } as const;
+  const params: unknown[] = [playerId];
+  const numbered = new Map<string, string>();
+  const text = set.replace(/:(sign|amount|at)\b/g, (_, name: keyof typeof values) => {
+    if (!numbered.has(name)) {
+      params.push(values[name][0]);
+      numbered.set(name, `$${params.length}::${values[name][1]}`);
+    }
+    return numbered.get(name)!;
+  });
+  await db.query(`UPDATE players SET ${text}, updated_at = now() WHERE id = $1`, params);
 }
 
 async function applyStateChanges(db: PoolClient, playerId: number, e: CanonicalEvent): Promise<void> {
