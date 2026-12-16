@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
-import { getAdapter, listAdapters } from "@crm/core";
+import { getAdapter, listAdapters, type CanonicalEvent } from "@crm/core";
+import { sendRequestSchema, verifyUnsubscribe, type SendRequest } from "@crm/messaging";
 import type { Pool } from "@crm/db";
 import { ApiKeyResolver } from "./auth.js";
 import { MAX_BATCH, validateBatch, type Publisher } from "./ingest.js";
@@ -7,6 +8,8 @@ import { MAX_BATCH, validateBatch, type Publisher } from "./ingest.js";
 export interface AppDeps {
   pool: Pool;
   publish: Publisher;
+  publishSend: (requests: SendRequest[]) => Promise<void>;
+  unsubscribeSecret: string;
   logLevel?: string;
 }
 
@@ -66,5 +69,69 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     return ingest(req, reply, items);
   });
 
+  /**
+   * Queue one or more messages. They still go through every compliance rule in the dispatcher;
+   * this endpoint cannot bypass consent, responsible gaming, REPEP, the send window or the caps.
+   */
+  app.post("/v1/messages", { preHandler: authenticate }, async (req, reply) => {
+    const items = Array.isArray(req.body) ? req.body : [req.body];
+    if (items.length === 0 || items.length > MAX_BATCH) return reply.code(400).send({ error: "invalid_batch_size", max: MAX_BATCH });
+    const valid: SendRequest[] = [];
+    const rejected: { index: number; errors: { path: string; message: string }[] }[] = [];
+    items.forEach((item, index) => {
+      const r = sendRequestSchema.safeParse(item);
+      if (!r.success) {
+        rejected.push({ index, errors: r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
+      } else if (r.data.brand !== req.brandId) {
+        rejected.push({ index, errors: [{ path: "brand", message: "API key does not belong to this brand" }] });
+      } else {
+        valid.push(r.data);
+      }
+    });
+    if (valid.length) await deps.publishSend(valid);
+    return reply.code(valid.length ? 202 : 400).send({ accepted: valid.length, rejected });
+  });
+
+  // One-click unsubscribe (RFC 8058). GET shows a confirmation page so link scanners never unsubscribe anyone.
+  app.get<{ Params: { token: string } }>("/u/:token", async (req, reply) => {
+    const claims = verifyUnsubscribe(req.params.token, deps.unsubscribeSecret);
+    reply.type("text/html; charset=utf-8");
+    if (!claims) return reply.code(404).send(page("Enlace no válido", "<p>Este enlace no es válido o ya expiró.</p>"));
+    return reply.send(
+      page(
+        "Cancelar suscripción",
+        `<p>¿Quieres dejar de recibir mensajes promocionales por ${CHANNEL_NAMES[claims.channel] ?? claims.channel}?</p>
+         <form method="post"><button type="submit">Sí, cancelar suscripción</button></form>`,
+      ),
+    );
+  });
+
+  app.post<{ Params: { token: string } }>("/u/:token", async (req, reply) => {
+    const claims = verifyUnsubscribe(req.params.token, deps.unsubscribeSecret);
+    reply.type("text/html; charset=utf-8");
+    if (!claims) return reply.code(404).send(page("Enlace no válido", "<p>Este enlace no es válido o ya expiró.</p>"));
+    const now = new Date().toISOString();
+    const event: CanonicalEvent = {
+      transactionId: `unsubscribe:${claims.channel}:${now}`,
+      brand: claims.brand,
+      playerId: claims.playerId,
+      type: "consent_changed",
+      occurredAt: now,
+      rollback: false,
+      properties: { channel: claims.channel, granted: false, source: "unsubscribe_link" },
+    };
+    await deps.publish([event]);
+    return reply.send(page("Listo", "<p>Ya no recibirás mensajes promocionales por este canal.</p>"));
+  });
+
   return app;
+}
+
+const CHANNEL_NAMES: Record<string, string> = { email: "correo electrónico", sms: "SMS", push: "notificaciones" };
+
+function page(title: string, body: string): string {
+  return `<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:480px;margin:64px auto;padding:0 16px;line-height:1.5}
+button{font:inherit;padding:10px 16px;border-radius:6px;border:1px solid #333;background:#111;color:#fff;cursor:pointer}</style></head>
+<body><h1>${title}</h1>${body}</body></html>`;
 }

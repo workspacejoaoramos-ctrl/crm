@@ -5,6 +5,9 @@ export const TOPICS = {
   events: "crm.events.v1",
   /** Messages the worker could not process, with the reason in a header. */
   eventsDlq: "crm.events.dlq.v1",
+  /** Requests to send one message, keyed by brand:playerId. Only the dispatcher consumes them. */
+  sendRequests: "crm.send.v1",
+  sendRequestsDlq: "crm.send.dlq.v1",
 } as const;
 
 export type Kafka = KafkaJS.Kafka;

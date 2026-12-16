@@ -15,9 +15,13 @@ plataformas ──► API de ingestão ──► Kafka (crm.events.v1, chave bra
                                            │               (idempotente, tolera fora de ordem e rollback)
                                            ├──► ClickHouse: histórico completo de eventos (segmentos comportamentais)
                                            └──► Kafka DLQ (crm.events.dlq.v1): eventos inválidos
+
+jornadas / API ──► Kafka (crm.send.v1) ──► dispatcher ──► regras de compliance ──► limites (Redis) ──► rodapé legal ──► provedor
+                                                │
+                                                └──► Postgres: cada envio, bloqueio (com motivo) ou adiamento
 ```
 
-Próximas entregas: Redis (limites de envio) e o orquestrador de envio com compliance; Temporal (jornadas).
+Próxima entrega: segmentação; depois Temporal (jornadas).
 Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), suposições em [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)
 e o contrato de eventos em [docs/EVENTS.md](docs/EVENTS.md).
 
@@ -29,6 +33,8 @@ Requisitos: Docker com Compose. Para desenvolver fora dos containers: Node 22 e 
 docker compose up -d --build
 # cria a marca e imprime uma chave de API
 docker compose run --rm api node apps/api/dist/create-key.js marca-mx "Marca MX"
+# marketing só sai com o número do permiso SEGOB configurado
+docker compose exec postgres psql -U crm -c "UPDATE brands SET segob_permit = '<permiso>' WHERE id = 'marca-mx'"
 
 curl -X POST localhost:3000/v1/events \
   -H "x-api-key: <chave>" -H "content-type: application/json" \
@@ -36,12 +42,27 @@ curl -X POST localhost:3000/v1/events \
        "occurredAt":"2026-12-16T02:00:00.000Z","amount":{"value":500}}'
 ```
 
-## Testes
-
-Os testes de integração usam um Postgres real (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`).
+Enviar uma mensagem (passa por todas as regras; emails aparecem no Mailpit em http://localhost:8025):
 
 ```bash
-docker compose up -d postgres
+curl -X POST localhost:3000/v1/messages -H "x-api-key: <chave>" -H "content-type: application/json" \
+  -d '{"idempotencyKey":"teste-1","brand":"marca-mx","playerId":"p-1","channel":"email","category":"marketing",
+       "content":{"subject":"Hola {{ player.firstName }}","text":"Tu bono te espera"}}'
+```
+
+Importar o REPEP (um telefone por linha, substitui a importação anterior):
+
+```bash
+docker compose run --rm -v $PWD/repep.csv:/repep.csv dispatcher node apps/dispatcher/dist/import-suppressions.js /repep.csv --source repep --channel sms
+```
+
+## Testes
+
+Os testes de integração usam Postgres e Redis reais (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`;
+`TEST_REDIS_URL`, padrão `redis://localhost:6379/15`).
+
+```bash
+docker compose up -d postgres redis
 docker compose exec postgres createdb -U crm crm_test
 pnpm install && pnpm build && pnpm test
 ```
@@ -55,3 +76,5 @@ pnpm install && pnpm build && pnpm test
 | `packages/bus` | Kafka: tópicos, produtor idempotente |
 | `apps/api` | API HTTP de ingestão |
 | `apps/worker` | Consumidor que aplica eventos ao perfil e grava o histórico |
+| `packages/messaging` | Regras de compliance, janela de envio, rodapé legal, templates Liquid, gateways |
+| `apps/dispatcher` | Orquestrador de envio: único componente que fala com provedores |

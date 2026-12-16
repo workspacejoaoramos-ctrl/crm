@@ -16,6 +16,13 @@ const producer = await createProducer(kafka);
 const app = buildApp({
   pool,
   logLevel: env("LOG_LEVEL", "info"),
+  unsubscribeSecret: env("UNSUBSCRIBE_SECRET"),
+  publishSend: async (requests) => {
+    await producer.send({
+      topic: TOPICS.sendRequests,
+      messages: requests.map((r) => ({ key: eventKey(r.brand, r.playerId), value: JSON.stringify(r) })),
+    });
+  },
   publish: async (events) => {
     await producer.send({
       topic: TOPICS.events,
