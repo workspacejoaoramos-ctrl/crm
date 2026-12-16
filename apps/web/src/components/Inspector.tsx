@@ -1,5 +1,6 @@
 import type { NodeCatalog, SegmentFields, SegmentSummary } from "../lib/api";
-import { eventLabel } from "../lib/labels";
+import { eventLabel, fmtNum, nodeDescription, nodeLabel } from "../lib/labels";
+import { t } from "../i18n";
 import { ConditionBuilder, emptyGroup, type Group } from "./ConditionBuilder";
 import { Glyph } from "./Glyph";
 
@@ -29,8 +30,8 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
       <div className={`inspector-head g-${meta?.group}`}>
         <Glyph type={type} />
         <div>
-          <h2>{meta?.label}</h2>
-          <p>{meta?.description}</p>
+          <h2>{nodeLabel(type)}</h2>
+          <p>{nodeDescription(type)}</p>
         </div>
       </div>
       {errors.length > 0 && (
@@ -42,17 +43,17 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
       {type === "trigger_event" && (
         <>
           <label className="field">
-            <span>Cuando ocurre</span>
+            <span>{t("inspector.whenHappens")}</span>
             <select value={str("eventType")} onChange={(e) => set({ eventType: e.target.value })}>
-              <option value="">Elige un evento…</option>
+              <option value="">{t("inspector.chooseEvent")}</option>
               {fields.eventTypes.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
             </select>
           </label>
           <MinAmount config={c} onChange={onChange} />
           <label className="field">
-            <span>Solo jugadores del segmento</span>
+            <span>{t("inspector.onlySegment")}</span>
             <select value={Number(c.segmentId ?? 0)} onChange={(e) => set({ segmentId: Number(e.target.value) || undefined })}>
-              <option value={0}>Todos los jugadores</option>
+              <option value={0}>{t("inspector.allPlayers")}</option>
               {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
@@ -61,12 +62,12 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
 
       {(type === "trigger_segment_entry" || type === "trigger_schedule") && (
         <label className="field">
-          <span>Segmento</span>
+          <span>{t("inspector.segment")}</span>
           <select value={Number(c.segmentId ?? 0)} onChange={(e) => set({ segmentId: Number(e.target.value) || undefined })}>
-            <option value={0}>Elige un segmento…</option>
-            {segments.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.memberCount.toLocaleString("es-MX")})</option>)}
+            <option value={0}>{t("inspector.chooseSegment")}</option>
+            {segments.map((s) => <option key={s.id} value={s.id}>{s.name} ({fmtNum(s.memberCount)})</option>)}
           </select>
-          {type === "trigger_segment_entry" && <small>Entra cada jugador que pase a cumplir el segmento. Se revisa cada 15 minutos.</small>}
+          {type === "trigger_segment_entry" && <small>{t("inspector.segmentEntryHelp")}</small>}
         </label>
       )}
       {type === "trigger_schedule" && <ScheduleFields cron={str("cron")} onChange={(cron) => set({ cron })} />}
@@ -74,55 +75,56 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
       {isSend && (
         <>
           <div className="field">
-            <span>Tipo de mensaje</span>
+            <span>{t("inspector.messageType")}</span>
             <div className="segmented" role="group">
-              <button type="button" aria-pressed={c.category !== "operational"} onClick={() => set({ category: "marketing" })}>Promocional</button>
-              <button type="button" aria-pressed={c.category === "operational"} onClick={() => set({ category: "operational" })}>Operativo</button>
+              <button type="button" aria-pressed={c.category !== "operational"} onClick={() => set({ category: "marketing" })}>{t("inspector.marketing")}</button>
+              <button type="button" aria-pressed={c.category === "operational"} onClick={() => set({ category: "operational" })}>{t("inspector.operational")}</button>
             </div>
             <small>
               {c.category === "operational"
-                ? "Solo para avisos de servicio (seguridad, verificación). No aplica consentimiento ni horario, pero sí bloqueos por contacto inválido."
-                : "Requiere consentimiento, respeta REPEP, juego responsable, horario de envío de la marca y límites de frecuencia."}
+                ? t("inspector.operationalHelp")
+                : t("inspector.marketingHelp")}
             </small>
           </div>
           {type === "send_email" ? (
             <label className="field">
-              <span>Asunto</span>
+              <span>{t("inspector.subject")}</span>
               <input value={str("subject")} onChange={(e) => set({ subject: e.target.value })} placeholder="¡Hola {{ player.firstName }}!" />
             </label>
           ) : type !== "send_sms" ? (
             <label className="field">
-              <span>Título</span>
+              <span>{t("inspector.title")}</span>
               <input value={str("title")} onChange={(e) => set({ title: e.target.value })} />
             </label>
           ) : null}
           <label className="field">
-            <span>{type === "send_email" ? "Texto" : "Mensaje"}</span>
+            <span>{type === "send_email" ? t("inspector.text") : t("inspector.message")}</span>
             <textarea value={str("text")} onChange={(e) => set({ text: e.target.value })} rows={type === "send_email" ? 6 : 4} />
             {type === "send_sms" && <SmsCounter text={str("text")} marketing={c.category !== "operational"} />}
-            <small>Variables: {"{{ player.firstName }}"}, {"{{ player.depositTotal }}"}, {"{{ event.amount }}"}</small>
+            <small>{t("inspector.variables")}: {"{{ player.firstName }}"}, {"{{ player.depositTotal }}"}, {"{{ event.amount }}"}</small>
+            <small>{t("inspector.playerLanguage")}</small>
           </label>
           {type === "send_email" && (
             <label className="field">
-              <span>HTML (opcional)</span>
-              <textarea value={str("html")} onChange={(e) => set({ html: e.target.value || undefined })} rows={4} placeholder="<p>Versión con diseño del correo</p>" />
+              <span>{t("inspector.html")}</span>
+              <textarea value={str("html")} onChange={(e) => set({ html: e.target.value || undefined })} rows={4} placeholder={t("inspector.htmlPlaceholder")} />
             </label>
           )}
           {c.category !== "operational" && (
-            <div className="footer-preview">El aviso legal con el permiso SEGOB, la prohibición a menores y el mensaje de juego responsable se agrega solo, junto con el enlace de baja.</div>
+            <div className="footer-preview">{t("inspector.footerNote")}</div>
           )}
         </>
       )}
 
       {type === "delay" && (
         <div className="field">
-          <span>Esperar</span>
+          <span>{t("inspector.wait")}</span>
           <div className="row">
             <input type="number" min={1} value={Number(c.amount ?? 1)} onChange={(e) => set({ amount: Number(e.target.value) })} style={{ width: 90 }} />
             <select value={str("unit")} onChange={(e) => set({ unit: e.target.value })}>
-              <option value="minutes">minutos</option>
-              <option value="hours">horas</option>
-              <option value="days">días</option>
+              <option value="minutes">{t("inspector.minutes")}</option>
+              <option value="hours">{t("inspector.hours")}</option>
+              <option value="days">{t("inspector.days")}</option>
             </select>
           </div>
         </div>
@@ -130,24 +132,24 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
 
       {type === "wait_until" && (
         <label className="field">
-          <span>Hora del día del jugador</span>
+          <span>{t("inspector.playerTime")}</span>
           <input type="time" value={str("time")} onChange={(e) => set({ time: e.target.value })} style={{ width: 130 }} />
-          <small>Se usa la zona horaria de cada jugador. México tiene cuatro.</small>
+          <small>{t("inspector.playerTimeHelp")}</small>
         </label>
       )}
 
       {type === "wait_event" && (
         <>
           <label className="field">
-            <span>Esperar a que ocurra</span>
+            <span>{t("inspector.waitFor")}</span>
             <select value={str("eventType")} onChange={(e) => set({ eventType: e.target.value })}>
               {fields.eventTypes.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
             </select>
           </label>
           <label className="field">
-            <span>Plazo máximo (horas)</span>
+            <span>{t("inspector.maxHours")}</span>
             <input type="number" min={1} value={Number(c.timeoutHours ?? 24)} onChange={(e) => set({ timeoutHours: Number(e.target.value) })} style={{ width: 110 }} />
-            <small>Si el plazo vence, el jugador sigue por la salida «Venció el plazo».</small>
+            <small>{t("inspector.timeoutHelp")}</small>
           </label>
         </>
       )}
@@ -156,14 +158,14 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
 
       {type === "check_profile" && (
         <div className="field">
-          <span>Sigue por «Sí» si el jugador cumple</span>
+          <span>{t("inspector.ifMatches")}</span>
           <ConditionBuilder value={(c.definition as Group) ?? emptyGroup()} onChange={(definition) => set({ definition })} fields={fields} segments={segments} />
         </div>
       )}
 
       {(type === "add_tag" || type === "remove_tag") && (
         <label className="field">
-          <span>Etiqueta</span>
+          <span>{t("inspector.tag")}</span>
           <input value={str("tag")} onChange={(e) => set({ tag: e.target.value })} placeholder="bienvenida_completa" />
         </label>
       )}
@@ -172,43 +174,43 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
         <label className="field">
           <span>URL</span>
           <input type="url" value={str("url")} onChange={(e) => set({ url: e.target.value })} placeholder="https://" />
-          <small>Recibe un POST con la jornada, el jugador y el evento. Si falla, la jornada sigue.</small>
+          <small>{t("inspector.webhookHelp")}</small>
         </label>
       )}
 
       {type === "grant_bonus" && (
         <>
           <label className="field">
-            <span>Bono configurado en la plataforma</span>
+            <span>{t("inspector.bonusId")}</span>
             <input value={str("bonusTemplateId")} onChange={(e) => set({ bonusTemplateId: e.target.value })} placeholder="giros-gratis-50" />
-            <small>Por ahora la plataforma está simulada: todos los bonos se aprueban.</small>
+            <small>{t("inspector.bonusHelp")}</small>
           </label>
           <div className="row">
             <label className="field grow">
-              <span>Costo estimado (MXN)</span>
+              <span>{t("inspector.bonusCost")}</span>
               <input type="number" min={1} value={Number(c.cost ?? 0)} onChange={(e) => set({ cost: Number(e.target.value) })} />
             </label>
             <label className="field grow">
-              <span>Tope diario (MXN)</span>
+              <span>{t("inspector.bonusBudget")}</span>
               <input type="number" min={1} value={Number(c.dailyBudget ?? 0)} onChange={(e) => set({ dailyBudget: Number(e.target.value) })} />
             </label>
           </div>
-          <small className="muted">Al llegar al tope, los jugadores siguen por «Rechazado». Nunca se otorga a jugadores con autoexclusión o pausa.</small>
+          <small className="muted">{t("inspector.bonusLimitHelp")}</small>
         </>
       )}
 
       {type === "goal" && (
         <label className="field">
-          <span>Nombre de la conversión</span>
-          <input value={str("name")} onChange={(e) => set({ name: e.target.value })} placeholder="Primer depósito" />
+          <span>{t("inspector.goalName")}</span>
+          <input value={str("name")} onChange={(e) => set({ name: e.target.value })} placeholder="primer_deposito" />
         </label>
       )}
 
-      {type === "stop" && <p className="muted">El jugador sale de la jornada aquí.</p>}
+      {type === "stop" && <p className="muted">{t("inspector.stopHelp")}</p>}
 
       <hr />
       <button className="btn btn-danger btn-sm" onClick={onDelete}>
-        Eliminar paso
+        {t("inspector.deleteStep")}
       </button>
     </div>
   );
@@ -221,12 +223,12 @@ function MinAmount({ config: c, onChange }: { config: Record<string, unknown>; o
   if (!monetary) return null;
   return (
     <label className="field">
-      <span>Monto mínimo (MXN)</span>
+      <span>{t("inspector.minAmount")}</span>
       <input
         type="number"
         min={0}
         value={min?.value ?? ""}
-        placeholder="Cualquier monto"
+        placeholder={t("inspector.anyAmount")}
         onChange={(e) => {
           const rest = filters.filter((f) => !(f.key === "amount" && f.op === "gte"));
           onChange({ ...c, filters: e.target.value ? [...rest, { key: "amount", op: "gte", value: Number(e.target.value) }] : rest });
@@ -244,7 +246,8 @@ function SmsCounter({ text, marketing }: { text: string; marketing: boolean }) {
   const parts = total <= (unicode ? 70 : 160) ? 1 : Math.ceil(total / per);
   return (
     <small className={parts > 2 ? "err-text" : undefined}>
-      {total} caracteres{marketing ? " con el aviso legal" : ""}, {parts} SMS por jugador{unicode ? " (á, í, ó y ú reducen cada SMS a 70 caracteres)" : ""}.
+      {t(marketing ? "inspector.smsCountFooter" : "inspector.smsCount", { total, parts })}
+      {unicode ? ` ${t("inspector.smsUnicode")}` : ""}
     </small>
   );
 }
@@ -257,18 +260,18 @@ function ScheduleFields({ cron, onChange }: { cron: string; onChange: (c: string
   const build = (h: string, mi: string, d: string) => onChange(`${Number(mi)} ${Number(h)} * * ${d}`);
   return (
     <div className="field">
-      <span>Cuándo</span>
+      <span>{t("inspector.when")}</span>
       <div className="row">
         <select value={days} onChange={(e) => build(hour, minute, e.target.value)}>
-          <option value="*">Todos los días</option>
-          <option value="1-5">Entre semana</option>
-          <option value="1">Lunes</option>
-          <option value="2">Martes</option>
-          <option value="3">Miércoles</option>
-          <option value="4">Jueves</option>
-          <option value="5">Viernes</option>
-          <option value="6">Sábados</option>
-          <option value="0">Domingos</option>
+          <option value="*">{t("inspector.everyDay")}</option>
+          <option value="1-5">{t("inspector.weekdays")}</option>
+          <option value="1">{t("inspector.mondays")}</option>
+          <option value="2">{t("inspector.tuesdays")}</option>
+          <option value="3">{t("inspector.wednesdays")}</option>
+          <option value="4">{t("inspector.thursdays")}</option>
+          <option value="5">{t("inspector.fridays")}</option>
+          <option value="6">{t("inspector.saturdays")}</option>
+          <option value="0">{t("inspector.sundays")}</option>
         </select>
         <input
           type="time"
@@ -280,7 +283,7 @@ function ScheduleFields({ cron, onChange }: { cron: string; onChange: (c: string
           style={{ width: 120 }}
         />
       </div>
-      <small>En la zona horaria de la marca. Los mensajes promocionales igual respetan la ventana de cada jugador.</small>
+      <small>{t("inspector.scheduleHelp")}</small>
     </div>
   );
 }
@@ -291,18 +294,18 @@ function SplitFields({ config: c, onChange }: { config: Record<string, unknown>;
   const update = (i: number, patch: Partial<(typeof branches)[number]>) => onChange({ ...c, branches: branches.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   return (
     <div className="field">
-      <span>Ramas</span>
+      <span>{t("inspector.branches")}</span>
       {branches.map((b, i) => (
         <div className="branch-row" key={b.id}>
-          <input value={b.label} onChange={(e) => update(i, { label: e.target.value })} aria-label="Nombre de la rama" />
-          <input type="number" min={0} max={100} value={b.percent} onChange={(e) => update(i, { percent: Number(e.target.value) })} aria-label="Porcentaje" />
+          <input value={b.label} onChange={(e) => update(i, { label: e.target.value })} aria-label={t("inspector.branchName")} />
+          <input type="number" min={0} max={100} value={b.percent} onChange={(e) => update(i, { percent: Number(e.target.value) })} aria-label={t("inspector.percent")} />
           <span className="muted">%</span>
-          <label className="muted" title="Grupo de control: no recibe mensajes">
+          <label className="muted" title={t("inspector.controlTitle")}>
             <input type="checkbox" checked={!!b.control} onChange={(e) => update(i, { control: e.target.checked })} />
-            ctrl
+            {t("inspector.control")}
           </label>
           {branches.length > 2 ? (
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange({ ...c, branches: branches.filter((_, j) => j !== i) })} aria-label="Quitar rama">✕</button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange({ ...c, branches: branches.filter((_, j) => j !== i) })} aria-label={t("inspector.removeBranch")}>✕</button>
           ) : <span />}
         </div>
       ))}
@@ -315,11 +318,11 @@ function SplitFields({ config: c, onChange }: { config: Record<string, unknown>;
             onChange({ ...c, branches: [...branches, { id, label: String.fromCharCode(65 + branches.length), percent: 0 }] });
           }}
         >
-          + Rama
+          {t("inspector.addBranch")}
         </button>
-        <span className={total === 100 ? "muted" : "err-text"}>Suma: {total}%</span>
+        <span className={total === 100 ? "muted" : "err-text"}>{t("inspector.sum", { n: total })}</span>
       </div>
-      <small>El grupo de control no recibe mensajes y sirve para medir el efecto real de la jornada.</small>
+      <small>{t("inspector.controlHelp")}</small>
     </div>
   );
 }

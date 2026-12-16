@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApi, useBrand } from "../lib/hooks";
-import { BLOCK_REASONS, CHANNEL_LABELS, MESSAGE_STATUS, fmtNum } from "../lib/labels";
+import { blockReasonLabel, channelLabel, fmtNum, messageStatusLabel } from "../lib/labels";
+import { t } from "../i18n";
 
 interface Summary {
   days: number;
@@ -23,13 +24,13 @@ export function ActivityPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Envíos</h1>
-          <p>Qué salió, qué quedó programado para el horario permitido y qué bloquearon las reglas de cumplimiento.</p>
+          <h1>{t("activity.title")}</h1>
+          <p>{t("activity.intro")}</p>
         </div>
-        <div className="segmented" role="group" aria-label="Periodo">
+        <div className="segmented" role="group" aria-label={t("activity.period")}>
           {[1, 7, 30].map((d) => (
             <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>
-              {d === 1 ? "Hoy" : `${d} días`}
+              {d === 1 ? t("activity.today") : t("activity.lastDays", { n: d })}
             </button>
           ))}
         </div>
@@ -38,21 +39,21 @@ export function ActivityPage() {
         <section className="panel">
           {channels.length === 0 ? (
             <div className="empty">
-              <h3>Sin envíos en este periodo</h3>
-              <p>Publica una jornada o envía un mensaje por la API para verlos aquí.</p>
+              <h3>{t("activity.emptyTitle")}</h3>
+              <p>{t("activity.emptyText")}</p>
             </div>
           ) : (
             <table className="data">
               <thead>
                 <tr>
-                  <th>Canal</th>
-                  {statuses.map((st) => <th key={st} className="num">{MESSAGE_STATUS[st]}</th>)}
+                  <th>{t("activity.channel")}</th>
+                  {statuses.map((st) => <th key={st} className="num">{messageStatusLabel(st)}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {channels.map((ch) => (
                   <tr key={ch}>
-                    <td>{CHANNEL_LABELS[ch] ?? ch}</td>
+                    <td>{channelLabel(ch)}</td>
                     {statuses.map((st) => <td key={st} className="num">{fmtNum(cell(ch, st))}</td>)}
                   </tr>
                 ))}
@@ -61,13 +62,13 @@ export function ActivityPage() {
           )}
         </section>
         <section className="panel panel-pad">
-          <h2>Motivos de bloqueo</h2>
+          <h2>{t("activity.reasons")}</h2>
           {data?.byReason.length ? (
             <div>
               {data.byReason.map((r) => (
                 <div key={r.reason} style={{ marginBottom: 10 }}>
                   <div className="row">
-                    <span className="grow">{BLOCK_REASONS[r.reason] ?? r.reason}</span>
+                    <span className="grow">{blockReasonLabel(r.reason)}</span>
                     <strong>{fmtNum(r.n)}</strong>
                   </div>
                   <div style={{ height: 6, borderRadius: 3, background: "var(--line-soft)", marginTop: 4 }}>
@@ -77,7 +78,7 @@ export function ActivityPage() {
               ))}
             </div>
           ) : (
-            <p className="muted">Ningún mensaje bloqueado en este periodo.</p>
+            <p className="muted">{t("activity.noBlocked")}</p>
           )}
         </section>
       </div>

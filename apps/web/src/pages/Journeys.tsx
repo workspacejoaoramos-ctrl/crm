@@ -2,25 +2,23 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type JourneySummary } from "../lib/api";
 import { useApi, useBrand } from "../lib/hooks";
-import { JOURNEY_STATUS, fmtAgo, fmtNum } from "../lib/labels";
+import { fmtAgo, fmtNum, journeyStatusLabel } from "../lib/labels";
+import { intlLocale, t, tMaybe } from "../i18n";
 
-const TRIGGER_LABEL: Record<string, string> = {
-  trigger_event: "Por evento",
-  trigger_segment_entry: "Entrada a segmento",
-  trigger_schedule: "Programada",
-};
-
-/** Starting points so a new journey never opens on an empty canvas. */
+/**
+ * Starting points so a new journey never opens on an empty canvas. Message texts stay in es-MX:
+ * they go to players in Mexico, whatever language the analyst uses.
+ */
 const TEMPLATES = {
-  blank: { name: "Jornada sin título", graph: { nodes: [{ id: "trigger", type: "trigger_event", position: { x: 0, y: 0 }, config: { eventType: "" } }], edges: [] } },
+  blank: { name: () => t("journeys.untitled"), graph: { nodes: [{ id: "trigger", type: "trigger_event", position: { x: 0, y: 0 }, config: { eventType: "" } }], edges: [] } },
   welcome: {
-    name: "Bienvenida: primer depósito",
+    name: () => t("journeys.welcomeName"),
     graph: {
       nodes: [
         { id: "trigger", type: "trigger_event", position: { x: 0, y: 0 }, config: { eventType: "player_registered" } },
         { id: "email", type: "send_email", position: { x: 0, y: 150 }, config: { category: "marketing", subject: "¡Bienvenido, {{ player.firstName }}!", text: "Gracias por registrarte. Tu primer depósito tiene un regalo esperándote." } },
         { id: "wait", type: "wait_event", position: { x: 0, y: 300 }, config: { eventType: "deposit", timeoutHours: 48 } },
-        { id: "goal", type: "goal", position: { x: -170, y: 460 }, config: { name: "Primer depósito" } },
+        { id: "goal", type: "goal", position: { x: -170, y: 460 }, config: { name: "primer_deposito" } },
         { id: "sms", type: "send_sms", position: { x: 170, y: 460 }, config: { category: "marketing", text: "{{ player.firstName }}, tu regalo de bienvenida vence pronto." } },
       ],
       edges: [
@@ -43,9 +41,9 @@ export function JourneysPage() {
   async function create(kind: keyof typeof TEMPLATES) {
     setCreating(true);
     try {
-      const t = TEMPLATES[kind];
-      const name = `${t.name} ${new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`;
-      const { id } = await api<{ id: number }>(`/brands/${brand}/journeys`, { method: "POST", body: { name, graph: t.graph, settings: "settings" in t ? t.settings : undefined } });
+      const tpl = TEMPLATES[kind];
+      const name = `${tpl.name()} ${new Date().toLocaleDateString(intlLocale(), { day: "numeric", month: "short" })}`;
+      const { id } = await api<{ id: number }>(`/brands/${brand}/journeys`, { method: "POST", body: { name, graph: tpl.graph, settings: "settings" in tpl ? tpl.settings : undefined } });
       navigate(`/jornadas/${id}`);
     } finally {
       setCreating(false);
@@ -56,15 +54,15 @@ export function JourneysPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Jornadas</h1>
-          <p>Flujos automáticos que reaccionan a lo que hace cada jugador. Todo envío pasa por las reglas de cumplimiento de la marca.</p>
+          <h1>{t("journeys.title")}</h1>
+          <p>{t("journeys.intro")}</p>
         </div>
         <div className="row">
           <button className="btn" disabled={creating} onClick={() => create("welcome")}>
-            Usar plantilla de bienvenida
+            {t("journeys.useTemplate")}
           </button>
           <button className="btn btn-primary" disabled={creating} onClick={() => create("blank")}>
-            Nueva jornada
+            {t("journeys.new")}
           </button>
         </div>
       </div>
@@ -72,26 +70,26 @@ export function JourneysPage() {
       {error && <div className="notice notice-danger">{error.message}</div>}
       <div className="panel">
         {loading && !data ? (
-          <div className="empty">Cargando jornadas…</div>
+          <div className="empty">{t("journeys.loading")}</div>
         ) : !data?.length ? (
           <div className="empty">
-            <h3>Todavía no hay jornadas</h3>
-            <p>Empieza con la plantilla de bienvenida: un email al registrarse, espera del primer depósito y un SMS de recordatorio.</p>
+            <h3>{t("journeys.emptyTitle")}</h3>
+            <p>{t("journeys.emptyText")}</p>
             <button className="btn btn-primary" onClick={() => create("welcome")}>
-              Crear desde la plantilla
+              {t("journeys.createFromTemplate")}
             </button>
           </div>
         ) : (
           <table className="data">
             <thead>
               <tr>
-                <th>Jornada</th>
-                <th>Estado</th>
-                <th>Disparador</th>
-                <th className="num">Entraron</th>
-                <th className="num">En curso</th>
-                <th className="num">Convirtieron</th>
-                <th className="num">Modificada</th>
+                <th>{t("journeys.colJourney")}</th>
+                <th>{t("journeys.colStatus")}</th>
+                <th>{t("journeys.colTrigger")}</th>
+                <th className="num">{t("journeys.colEntered")}</th>
+                <th className="num">{t("journeys.colRunning")}</th>
+                <th className="num">{t("journeys.colConverted")}</th>
+                <th className="num">{t("journeys.colUpdated")}</th>
               </tr>
             </thead>
             <tbody>
@@ -99,12 +97,12 @@ export function JourneysPage() {
                 <tr key={j.id} className="link" onClick={() => navigate(`/jornadas/${j.id}`)}>
                   <td className="title-cell">
                     <strong>{j.name}</strong>
-                    <span>{j.activeVersion ? `Versión ${j.activeVersion} publicada` : "Nunca publicada"}</span>
+                    <span>{j.activeVersion ? t("journeys.versionPublished", { v: j.activeVersion }) : t("journeys.neverPublished")}</span>
                   </td>
                   <td>
-                    <span className={`badge badge-${j.status}`}>{JOURNEY_STATUS[j.status]}</span>
+                    <span className={`badge badge-${j.status}`}>{journeyStatusLabel(j.status)}</span>
                   </td>
-                  <td>{j.triggerType ? TRIGGER_LABEL[j.triggerType] : "—"}</td>
+                  <td>{(j.triggerType && tMaybe(`journeys.${j.triggerType}`)) || "—"}</td>
                   <td className="num">{fmtNum(j.entered)}</td>
                   <td className="num">{fmtNum(j.running)}</td>
                   <td className="num">

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { PlayerRow } from "../lib/api";
 import { useApi, useBrand } from "../lib/hooks";
-import { RG_LABELS, fmtAgo, fmtMoney, fmtNum, tzLabel } from "../lib/labels";
+import { fmtAgo, fmtMoney, fmtNum, rgLabel, tzLabel } from "../lib/labels";
+import { t } from "../i18n";
 
 export function PlayersPage() {
   const brand = useBrand();
@@ -15,8 +16,8 @@ export function PlayersPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Jugadores</h1>
-          <p>Perfil, consentimientos, segmentos y cada mensaje enviado o bloqueado. Los datos de contacto se muestran enmascarados.</p>
+          <h1>{t("players.title")}</h1>
+          <p>{t("players.intro")}</p>
         </div>
       </div>
       <form
@@ -27,26 +28,26 @@ export function PlayersPage() {
           setQuery(q.trim());
         }}
       >
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por ID del jugador, por ejemplo sim-000123" style={{ width: 380 }} aria-label="Buscar jugador" />
-        <button className="btn" type="submit">Buscar</button>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("players.searchPlaceholder")} style={{ width: 380 }} aria-label={t("players.searchLabel")} />
+        <button className="btn" type="submit">{t("players.search")}</button>
       </form>
       <div className="panel">
         {loading && !data ? (
-          <div className="empty">Cargando…</div>
+          <div className="empty">{t("common.loading")}</div>
         ) : !data?.length ? (
           <div className="empty">
-            <h3>Ningún jugador coincide</h3>
-            <p>Busca por el ID que usa la plataforma de la operación. Sin datos reales, genera jugadores con el simulador.</p>
+            <h3>{t("players.emptyTitle")}</h3>
+            <p>{t("players.emptyText")}</p>
           </div>
         ) : (
           <table className="data">
             <thead>
               <tr>
-                <th>Jugador</th>
-                <th>Juego responsable</th>
-                <th className="num">Depósitos</th>
-                <th className="num">Total depositado</th>
-                <th className="num">Última sesión</th>
+                <th>{t("players.colPlayer")}</th>
+                <th>{t("players.colRg")}</th>
+                <th className="num">{t("players.colDeposits")}</th>
+                <th className="num">{t("players.colDepositTotal")}</th>
+                <th className="num">{t("players.colLastSession")}</th>
               </tr>
             </thead>
             <tbody>
@@ -54,9 +55,9 @@ export function PlayersPage() {
                 <tr key={p.id} className="link" onClick={() => navigate(`/jugadores/${encodeURIComponent(p.externalId)}`)}>
                   <td className="title-cell">
                     <strong>{p.externalId}</strong>
-                    <span>{[tzLabel(p.timezone) && `Zona ${tzLabel(p.timezone)}`, p.tags.join(", ")].filter(Boolean).join(", ")}</span>
+                    <span>{[tzLabel(p.timezone) && t("tz.zone", { name: tzLabel(p.timezone)! }), p.tags.join(", ")].filter(Boolean).join(", ")}</span>
                   </td>
-                  <td>{p.rgStatus === "none" ? <span className="muted">{RG_LABELS.none}</span> : <span className="badge badge-danger">{RG_LABELS[p.rgStatus]}</span>}</td>
+                  <td>{p.rgStatus === "none" ? <span className="muted">{rgLabel("none")}</span> : <span className="badge badge-danger">{rgLabel(p.rgStatus)}</span>}</td>
                   <td className="num">{fmtNum(p.depositCount)}</td>
                   <td className="num">{fmtMoney(p.depositTotal)}</td>
                   <td className="num muted">{fmtAgo(p.lastLoginAt)}</td>

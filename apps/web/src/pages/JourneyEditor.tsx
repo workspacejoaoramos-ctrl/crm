@@ -16,20 +16,17 @@ import {
 } from "@xyflow/react";
 import { ApiError, api, type Graph, type Issue, type Journey, type JourneySettings, type JourneyStats, type NodeCatalog, type SegmentFields, type SegmentSummary } from "../lib/api";
 import { useApi, useBrand, useToast } from "../lib/hooks";
-import { JOURNEY_STATUS, eventLabel, fmtNum, plural } from "../lib/labels";
+import { eventLabel, fmtNum, journeyStatusLabel, nodeDescription, nodeLabel } from "../lib/labels";
+import { t, tCount, tMaybe, type Key } from "../i18n";
 import { Glyph } from "../components/Glyph";
 import { Inspector } from "../components/Inspector";
 import { DEFAULT_CONFIG, JourneyNodeView, type JourneyFlowNode } from "../components/journey";
 
 const nodeTypes = { journey: JourneyNodeView };
-const GROUPS: [string, string][] = [
-  ["trigger", "Disparador"],
-  ["message", "Mensajes"],
-  ["wait", "Esperas"],
-  ["logic", "Lógica"],
-  ["profile", "Perfil"],
-  ["action", "Acciones"],
-];
+const GROUPS = ["trigger", "message", "wait", "logic", "profile", "action"] as const;
+
+/** Issues arrive as codes from the API; show them in the analyst's language. */
+const issueText = (i: Issue) => tMaybe(`issues.${i.code}`, i.params ?? {}) ?? i.message;
 
 export function JourneyEditor() {
   return (
@@ -113,7 +110,7 @@ function Editor() {
     const type = ev.dataTransfer.getData("application/crm-node");
     if (!type || !catalog) return;
     if (type.startsWith("trigger_") && nodes.some((n) => n.data.type.startsWith("trigger_"))) {
-      toast.show("Solo puede haber un disparador. Cambia el actual o elimínalo primero.");
+      toast.show(t("editor.oneTrigger"));
       return;
     }
     const position = screenToFlowPosition({ x: ev.clientX - 118, y: ev.clientY - 30 });
@@ -143,7 +140,7 @@ function Editor() {
       setDirty(false);
       return true;
     } catch (e) {
-      toast.show(`No se guardó: ${(e as Error).message}`);
+      toast.show(t("common.notSaved", { error: (e as Error).message }));
       return false;
     } finally {
       setBusy(false);
@@ -153,7 +150,7 @@ function Editor() {
   async function validate() {
     const r = await api<{ issues: Issue[] }>("/journeys/validate", { method: "POST", body: { graph: toGraph(nodes, edges) } });
     setIssues(r.issues);
-    if (!r.issues.length) toast.show("Sin problemas: la jornada está lista para publicar.");
+    if (!r.issues.length) toast.show(t("editor.noIssues"));
   }
 
   async function publish() {
@@ -163,12 +160,12 @@ function Editor() {
       const r = await api<{ version: number; versionId: number; issues: Issue[] }>(`${base}/publish`, { method: "POST" });
       setIssues(r.issues.length ? r.issues : null);
       setJourney((j) => j && { ...j, status: "active", activeVersion: r.version, activeVersionId: r.versionId });
-      toast.show(`Versión ${r.version} publicada. Los jugadores nuevos entran a esta versión.`);
+      toast.show(t("editor.published", { v: r.version }));
     } catch (e) {
       if (e instanceof ApiError && e.body.issues) {
         setIssues(e.body.issues);
-        toast.show("No se publicó: corrige los errores marcados.");
-      } else toast.show(`No se publicó: ${(e as Error).message}`);
+        toast.show(t("editor.notPublishedFix"));
+      } else toast.show(t("editor.notPublished", { error: (e as Error).message }));
     } finally {
       setBusy(false);
     }
@@ -177,55 +174,55 @@ function Editor() {
   async function setStatus(status: "active" | "paused") {
     await api(`${base}/status`, { method: "POST", body: { status } });
     setJourney((j) => j && { ...j, status });
-    toast.show(status === "paused" ? "Jornada pausada: no entran jugadores nuevos." : "Jornada reactivada.");
+    toast.show(status === "paused" ? t("editor.paused") : t("editor.resumed"));
   }
 
   const selectedNode = nodes.find((n) => n.id === selected);
   const totals = stats.data?.totals;
 
-  if (!journey || !catalog || !fields) return <div className="page muted">Cargando jornada…</div>;
+  if (!journey || !catalog || !fields) return <div className="page muted">{t("editor.loading")}</div>;
 
   return (
     <div className="editor">
       <header className="editor-bar">
-        <Link to="/jornadas" className="btn btn-quiet btn-sm" aria-label="Volver a jornadas">←</Link>
+        <Link to="/jornadas" className="btn btn-quiet btn-sm" aria-label={t("editor.back")}>←</Link>
         <input
           className="name-input"
           value={journey.name}
-          aria-label="Nombre de la jornada"
+          aria-label={t("editor.name")}
           onChange={(e) => {
             setJourney({ ...journey, name: e.target.value });
             markDirty();
           }}
         />
-        <span className={`badge badge-${journey.status}`}>{JOURNEY_STATUS[journey.status]}</span>
+        <span className={`badge badge-${journey.status}`}>{journeyStatusLabel(journey.status)}</span>
         {journey.activeVersion && <span className="muted">v{journey.activeVersion}</span>}
         {totals && (
           <div className="editor-totals">
-            <span><b>{fmtNum(totals.entered)}</b>entraron</span>
-            <span><b>{fmtNum(totals.running)}</b>en curso</span>
-            <span><b>{fmtNum(totals.converted)}</b>convirtieron</span>
+            <span><b>{fmtNum(totals.entered)}</b>{t("editor.entered")}</span>
+            <span><b>{fmtNum(totals.running)}</b>{t("editor.running")}</span>
+            <span><b>{fmtNum(totals.converted)}</b>{t("editor.converted")}</span>
           </div>
         )}
         <span className="grow" />
-        {dirty && <span className="muted">Cambios sin guardar</span>}
-        <button className="btn" onClick={() => setShowSettings((s) => !s)} aria-pressed={showSettings}>Ajustes</button>
-        <button className="btn" onClick={validate} disabled={busy}>Revisar</button>
-        <button className="btn" onClick={save} disabled={busy || !dirty}>Guardar borrador</button>
-        {journey.status === "active" && <button className="btn" onClick={() => setStatus("paused")}>Pausar</button>}
-        {journey.status === "paused" && <button className="btn" onClick={() => setStatus("active")}>Reactivar</button>}
+        {dirty && <span className="muted">{t("editor.unsaved")}</span>}
+        <button className="btn" onClick={() => setShowSettings((s) => !s)} aria-pressed={showSettings}>{t("editor.settings")}</button>
+        <button className="btn" onClick={validate} disabled={busy}>{t("editor.review")}</button>
+        <button className="btn" onClick={save} disabled={busy || !dirty}>{t("editor.saveDraft")}</button>
+        {journey.status === "active" && <button className="btn" onClick={() => setStatus("paused")}>{t("editor.pause")}</button>}
+        {journey.status === "paused" && <button className="btn" onClick={() => setStatus("active")}>{t("editor.resume")}</button>}
         <button className="btn btn-primary" onClick={publish} disabled={busy}>
-          {journey.activeVersion ? "Publicar nueva versión" : "Publicar"}
+          {journey.activeVersion ? t("editor.publishNew") : t("editor.publish")}
         </button>
       </header>
 
-      <aside className="palette" aria-label="Pasos disponibles">
-        {GROUPS.map(([group, label]) => (
+      <aside className="palette" aria-label={t("editor.palette")}>
+        {GROUPS.map((group) => (
           <div key={group}>
-            <h3>{label}</h3>
+            <h3>{t(`nodeGroups.${group}` as Key)}</h3>
             {Object.entries(catalog)
               .filter(([, m]) => m.group === group)
-              .map(([type, m]) => (
+              .map(([type]) => (
                 <div
                   key={type}
                   className={`palette-item g-${group}`}
@@ -234,12 +231,12 @@ function Editor() {
                     e.dataTransfer.setData("application/crm-node", type);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  title={m.description}
+                  title={nodeDescription(type)}
                 >
                   <Glyph type={type} />
                   <div>
-                    {m.label}
-                    <small>{m.description}</small>
+                    {nodeLabel(type)}
+                    <small>{nodeDescription(type)}</small>
                   </div>
                 </div>
               ))}
@@ -274,24 +271,24 @@ function Editor() {
         </ReactFlow>
 
         {issues && issues.length > 0 && (
-          <div className="panel issues" role="region" aria-label="Problemas de la jornada">
+          <div className="panel issues" role="region" aria-label={t("editor.issuesRegion")}>
             <div className="row" style={{ padding: "8px 12px" }}>
               <strong className="grow">
-                {plural(issues.filter((i) => i.severity === "error").length, "error", "errores")}, {plural(issues.filter((i) => i.severity === "warning").length, "aviso", "avisos")}
+                {tCount("count.errors", issues.filter((i) => i.severity === "error").length)}, {tCount("count.warnings", issues.filter((i) => i.severity === "warning").length)}
               </strong>
-              <button className="btn btn-quiet btn-sm" onClick={() => setIssues(null)} style={{ all: "unset", cursor: "pointer" }} aria-label="Cerrar">✕</button>
+              <button className="btn btn-quiet btn-sm" onClick={() => setIssues(null)} style={{ all: "unset", cursor: "pointer" }} aria-label={t("common.close")}>✕</button>
             </div>
             {issues.map((i, k) => (
               <button key={k} className={`sev-${i.severity}`} onClick={() => i.nodeId && setSelected(i.nodeId)}>
-                {i.nodeId && <strong>{catalog[nodes.find((n) => n.id === i.nodeId)?.data.type ?? ""]?.label ?? i.nodeId}: </strong>}
-                {i.message}
+                {i.nodeId && <strong>{nodeLabel(nodes.find((n) => n.id === i.nodeId)?.data.type ?? i.nodeId)}: </strong>}
+                {issueText(i)}
               </button>
             ))}
           </div>
         )}
       </section>
 
-      <aside className="inspector" aria-label="Propiedades">
+      <aside className="inspector" aria-label={t("editor.properties")}>
         {showSettings ? (
           <JourneySettingsForm
             settings={journey.settings}
@@ -312,13 +309,13 @@ function Editor() {
             catalog={catalog}
             fields={fields}
             segments={segments ?? []}
-            errors={(issues ?? []).filter((i) => i.nodeId === selectedNode.id && i.severity === "error").map((i) => i.message)}
+            errors={(issues ?? []).filter((i) => i.nodeId === selectedNode.id && i.severity === "error").map(issueText)}
           />
         ) : (
           <div className="muted">
-            <h2 style={{ color: "var(--ink)" }}>Arma la jornada</h2>
-            <p>Arrastra pasos desde la izquierda y conecta cada salida con el paso siguiente. Selecciona un paso para configurarlo.</p>
-            <p>Los cambios no afectan a quien ya está dentro: al publicar se crea una versión nueva.</p>
+            <h2 style={{ color: "var(--ink)" }}>{t("editor.emptyTitle")}</h2>
+            <p>{t("editor.emptyText1")}</p>
+            <p>{t("editor.emptyText2")}</p>
           </div>
         )}
       </aside>
@@ -330,46 +327,46 @@ function Editor() {
 function JourneySettingsForm({ settings, eventTypes, stats, onChange }: { settings: JourneySettings; eventTypes: string[]; stats?: JourneyStats; onChange: (s: JourneySettings) => void }) {
   return (
     <div>
-      <h2 style={{ marginBottom: 14 }}>Ajustes de la jornada</h2>
+      <h2 style={{ marginBottom: 14 }}>{t("editor.settingsTitle")}</h2>
       <label className="field">
-        <span>¿Un jugador puede entrar más de una vez?</span>
+        <span>{t("editor.reentry")}</span>
         <select value={settings.reentry} onChange={(e) => onChange({ ...settings, reentry: e.target.value as JourneySettings["reentry"], cooldownDays: e.target.value === "cooldown" ? (settings.cooldownDays ?? 7) : undefined })}>
-          <option value="once">Solo una vez</option>
-          <option value="cooldown">Sí, después de unos días</option>
-          <option value="always">Sí, cada vez que se dispare</option>
+          <option value="once">{t("editor.reentryOnce")}</option>
+          <option value="cooldown">{t("editor.reentryCooldown")}</option>
+          <option value="always">{t("editor.reentryAlways")}</option>
         </select>
       </label>
       {settings.reentry === "cooldown" && (
         <label className="field">
-          <span>Días de espera para volver a entrar</span>
+          <span>{t("editor.cooldownDays")}</span>
           <input type="number" min={1} value={settings.cooldownDays ?? 7} onChange={(e) => onChange({ ...settings, cooldownDays: Number(e.target.value) })} style={{ width: 100 }} />
         </label>
       )}
       <hr />
       <label className="field">
-        <span>Objetivo de conversión</span>
+        <span>{t("editor.goal")}</span>
         <select
           value={settings.goal?.eventType ?? ""}
           onChange={(e) => onChange({ ...settings, goal: e.target.value ? { eventType: e.target.value, windowDays: settings.goal?.windowDays ?? 7 } : undefined })}
         >
-          <option value="">Sin objetivo</option>
+          <option value="">{t("editor.noGoal")}</option>
           {eventTypes.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
         </select>
-        <small>Cuenta como conversión si el evento ocurre después de entrar a la jornada.</small>
+        <small>{t("editor.goalHelp")}</small>
       </label>
       {settings.goal && (
         <label className="field">
-          <span>Dentro de (días)</span>
+          <span>{t("editor.goalWindow")}</span>
           <input type="number" min={1} max={90} value={settings.goal.windowDays} onChange={(e) => onChange({ ...settings, goal: { ...settings.goal!, windowDays: Number(e.target.value) } })} style={{ width: 100 }} />
         </label>
       )}
       {stats && stats.variants.length > 0 && (
         <>
           <hr />
-          <h2 style={{ fontSize: 14, marginBottom: 8 }}>Resultado por rama</h2>
+          <h2 style={{ fontSize: 14, marginBottom: 8 }}>{t("editor.byBranch")}</h2>
           <table className="data">
             <thead>
-              <tr><th>Rama</th><th className="num">Entraron</th><th className="num">Conversión</th></tr>
+              <tr><th>{t("editor.branch")}</th><th className="num">{t("journeys.colEntered")}</th><th className="num">{t("editor.conversion")}</th></tr>
             </thead>
             <tbody>
               {stats.variants.map((v) => (

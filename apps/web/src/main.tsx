@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, NavLink, Navigate, Outlet, RouterProvider } from "react-router";
 import { api, type Brand } from "./lib/api";
 import { BrandContext } from "./lib/hooks";
+import { LOCALES, LOCALE_EVENT, getLocale, setLocale, t, type Locale } from "./i18n";
 import { JourneysPage } from "./pages/Journeys";
 import { SegmentsPage } from "./pages/Segments";
 import { SegmentEditor } from "./pages/SegmentEditor";
@@ -39,12 +40,12 @@ function Shell({ fullBleed = false }: { fullBleed?: boolean }) {
 
   const content = error ? (
     <div className="page">
-      <div className="notice notice-danger">No se pudo conectar con la API: {error}. Revisa que el servicio esté en marcha.</div>
+      <div className="notice notice-danger">{t("nav.apiError", { error })}</div>
     </div>
   ) : brand ? (
     <Outlet />
   ) : (
-    <div className="page muted">Cargando…</div>
+    <div className="page muted">{t("common.loading")}</div>
   );
 
   return (
@@ -59,7 +60,7 @@ function Shell({ fullBleed = false }: { fullBleed?: boolean }) {
               CRM
             </div>
             <div className="brand-picker">
-              <label htmlFor="brand">Marca</label>
+              <label htmlFor="brand">{t("nav.brandPicker")}</label>
               <select id="brand" value={brand} onChange={(e) => setBrand(e.target.value)}>
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -68,14 +69,24 @@ function Shell({ fullBleed = false }: { fullBleed?: boolean }) {
                 ))}
               </select>
             </div>
-            <nav aria-label="Principal">
-              <NavLink to="/jornadas">Jornadas</NavLink>
-              <NavLink to="/segmentos">Segmentos</NavLink>
-              <NavLink to="/jugadores">Jugadores</NavLink>
-              <NavLink to="/actividad">Envíos</NavLink>
-              <NavLink to="/configuracion">Marca y cumplimiento</NavLink>
+            <nav aria-label={t("nav.main")}>
+              <NavLink to="/jornadas">{t("nav.journeys")}</NavLink>
+              <NavLink to="/segmentos">{t("nav.segments")}</NavLink>
+              <NavLink to="/jugadores">{t("nav.players")}</NavLink>
+              <NavLink to="/actividad">{t("nav.sends")}</NavLink>
+              <NavLink to="/configuracion">{t("nav.brand")}</NavLink>
             </nav>
-            <div className="rail-foot">Datos simulados. Sin conexión con la plataforma de la operación.</div>
+            <div className="rail-foot">
+              <label className="lang-picker">
+                <span>{t("nav.language")}</span>
+                <select value={getLocale()} onChange={(e) => setLocale(e.target.value as Locale)}>
+                  {LOCALES.map((l) => (
+                    <option key={l.id} value={l.id}>{l.label}</option>
+                  ))}
+                </select>
+              </label>
+              {t("nav.foot")}
+            </div>
           </aside>
           <main className="main">{content}</main>
         </div>
@@ -98,11 +109,22 @@ const router = createBrowserRouter([
       { path: "configuracion", element: <SettingsPage /> },
     ],
   },
-  { element: <Shell fullBleed />, children: [{ path: "jornadas/:id", element: <Suspense fallback={<div className="page muted">Cargando editor…</div>}><JourneyEditor /></Suspense> }] },
+  { element: <Shell fullBleed />, children: [{ path: "jornadas/:id", element: <Suspense fallback={<div className="page muted">{t("editor.loadingEditor")}</div>}><JourneyEditor /></Suspense> }] },
 ]);
+
+/** Changing the language remounts the app so every screen re-renders in the new one. */
+function Root() {
+  const [locale, setLoc] = useState(getLocale());
+  useEffect(() => {
+    const on = () => setLoc(getLocale());
+    window.addEventListener(LOCALE_EVENT, on);
+    return () => window.removeEventListener(LOCALE_EVENT, on);
+  }, []);
+  return <RouterProvider key={locale} router={router} />;
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <Root />
   </StrictMode>,
 );

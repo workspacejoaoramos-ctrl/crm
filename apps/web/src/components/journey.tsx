@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import type { NodeCatalog } from "../lib/api";
-import { CHANNEL_LABELS, eventLabel, fmtNum } from "../lib/labels";
+import { eventLabel, fmtNum, nodeLabel } from "../lib/labels";
+import { t, tCount, tMaybe } from "../i18n";
 import { Glyph } from "./Glyph";
 
 export interface NodeData extends Record<string, unknown> {
@@ -25,61 +26,61 @@ export function outputPorts(type: string, config: Record<string, unknown>): stri
   }
 }
 
-export function portLabel(type: string, port: string, config: Record<string, unknown>, catalog: NodeCatalog): string {
+export function portLabel(type: string, port: string, config: Record<string, unknown>): string {
   if (type === "split") return ((config.branches as { id: string; label: string }[] | undefined) ?? []).find((b) => b.id === port)?.label ?? port;
-  return catalog[type]?.ports?.[port] ?? "";
+  return tMaybe(`ports.${port}`) ?? port;
 }
-
-const UNIT: Record<string, [string, string]> = { minutes: ["minuto", "minutos"], hours: ["hora", "horas"], days: ["día", "días"] };
 
 /** One-line description of what the node is set to do, shown on the canvas. */
 export function summarize(type: string, c: Record<string, unknown>, segmentName?: (id: number) => string | undefined): string {
   switch (type) {
     case "trigger_event": {
-      if (!c.eventType) return "Elige un evento";
+      if (!c.eventType) return t("summary.chooseEvent");
       const filters = (c.filters as unknown[] | undefined)?.length ?? 0;
-      return `${eventLabel(String(c.eventType))}${filters ? ` con ${filters} filtro${filters > 1 ? "s" : ""}` : ""}`;
+      return `${eventLabel(String(c.eventType))}${filters ? ` ${tCount("count.filters", filters)}` : ""}`;
     }
     case "trigger_segment_entry":
     case "trigger_schedule": {
-      const name = c.segmentId ? (segmentName?.(Number(c.segmentId)) ?? `Segmento ${c.segmentId}`) : "Elige un segmento";
+      const name = c.segmentId ? (segmentName?.(Number(c.segmentId)) ?? t("summary.segment", { id: String(c.segmentId) })) : t("summary.chooseSegment");
       return type === "trigger_schedule" ? `${name}, ${describeCron(String(c.cron ?? ""))}` : name;
     }
-    case "send_email": return String(c.subject || "Sin asunto");
-    case "send_sms": return String(c.text || "Sin texto");
+    case "send_email": return String(c.subject || t("summary.noSubject"));
+    case "send_sms": return String(c.text || t("summary.noText"));
     case "send_push":
     case "send_popup":
-    case "send_inbox": return String(c.title || "Sin título");
-    case "delay": {
-      const n = Number(c.amount ?? 0);
-      const u = UNIT[String(c.unit)] ?? ["", ""];
-      return `${n} ${n === 1 ? u[0] : u[1]}`;
-    }
-    case "wait_until": return `Hasta las ${c.time ?? "--:--"} del jugador`;
-    case "wait_event": return `${eventLabel(String(c.eventType || "…"))}, máx. ${c.timeoutHours ?? "?"} h`;
+    case "send_inbox": return String(c.title || t("summary.noTitle"));
+    case "delay": return tCount(`count.${String(c.unit ?? "days")}`, Number(c.amount ?? 0));
+    case "wait_until": return t("summary.untilTime", { time: String(c.time ?? "--:--") });
+    case "wait_event": return t("summary.waitEvent", { event: eventLabel(String(c.eventType || "…")), hours: String(c.timeoutHours ?? "?") });
     case "split": return ((c.branches as { label: string; percent: number }[] | undefined) ?? []).map((b) => `${b.label} ${b.percent}%`).join(" / ");
     case "check_profile": {
       const n = ((c.definition as { conditions?: unknown[] } | undefined)?.conditions ?? []).length;
-      return n ? `${n} condición${n > 1 ? "es" : ""}` : "Sin condiciones";
+      return n ? tCount("count.conditions", n) : t("summary.noConditions");
     }
     case "add_tag":
-    case "remove_tag": return String(c.tag || "Sin etiqueta");
-    case "webhook": return String(c.url || "Sin URL");
-    case "grant_bonus": return c.bonusTemplateId ? `${c.bonusTemplateId}, tope ${fmtNum(Number(c.dailyBudget ?? 0))} MXN/día` : "Elige el bono";
-    case "goal": return String(c.name || "Sin nombre");
+    case "remove_tag": return String(c.tag || t("summary.noTag"));
+    case "webhook": return String(c.url || t("summary.noUrl"));
+    case "grant_bonus": return c.bonusTemplateId ? t("summary.bonus", { id: String(c.bonusTemplateId), budget: fmtNum(Number(c.dailyBudget ?? 0)) }) : t("summary.chooseBonus");
+    case "goal": return String(c.name || t("summary.noName"));
     default: return "";
   }
 }
 
 function describeCron(cron: string): string {
   const m = cron.match(/^(\d+) (\d+) \* \* (\S+)$/);
-  if (!m) return cron || "sin horario";
-  const days: Record<string, string> = { "*": "todos los días", "1": "lunes", "2": "martes", "3": "miércoles", "4": "jueves", "5": "viernes", "6": "sábados", "0": "domingos", "1-5": "entre semana" };
+  if (!m) return cron || t("summary.noSchedule");
+  const days: Record<string, string> = {
+    "*": t("summary.everyDay"),
+    "1-5": t("summary.weekdays"),
+    "1": t("summary.mondays"),
+    "2": t("summary.tuesdays"),
+    "3": t("summary.wednesdays"),
+    "4": t("summary.thursdays"),
+    "5": t("summary.fridays"),
+    "6": t("summary.saturdays"),
+    "0": t("summary.sundays"),
+  };
   return `${days[m[3]!] ?? m[3]} ${m[2]!.padStart(2, "0")}:${m[1]!.padStart(2, "0")}`;
-}
-
-export function channelOf(type: string): string | undefined {
-  return CHANNEL_LABELS[type.replace("send_", "")];
 }
 
 export function JourneyNodeView({ data, selected }: NodeProps<JourneyFlowNode>) {
@@ -94,20 +95,20 @@ export function JourneyNodeView({ data, selected }: NodeProps<JourneyFlowNode>) 
       <div className="jnode-head">
         <Glyph type={data.type} />
         <div style={{ minWidth: 0 }}>
-          <div className="jnode-title">{meta?.label ?? data.type}</div>
+          <div className="jnode-title">{nodeLabel(data.type)}</div>
           <div className="jnode-sub" title={summarize(data.type, data.config, data.segmentName)}>
             {summarize(data.type, data.config, data.segmentName)}
           </div>
         </div>
       </div>
       {stats && (
-        <div className="jnode-live" aria-label="Contadores en vivo">
+        <div className="jnode-live" aria-label={t("node.live")}>
           <span>
-            <b>{fmtNum(stats.entered)}</b>entraron
+            <b>{fmtNum(stats.entered)}</b>{t("node.entered")}
           </span>
           {stats.waiting > 0 && (
             <span className="waiting">
-              <b>{fmtNum(stats.waiting)}</b>esperando
+              <b>{fmtNum(stats.waiting)}</b>{t("node.waiting")}
             </span>
           )}
         </div>
@@ -116,7 +117,7 @@ export function JourneyNodeView({ data, selected }: NodeProps<JourneyFlowNode>) 
         <div className="jnode-ports">
           {ports.map((p) => (
             <span key={p} className="jnode-port">
-              {portLabel(data.type, p, data.config, data.catalog)}
+              {portLabel(data.type, p, data.config)}
               {stats && <em>{fmtNum(stats.exits[p] ?? 0)}</em>}
             </span>
           ))}

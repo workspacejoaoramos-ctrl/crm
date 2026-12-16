@@ -237,3 +237,6 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .branch-row { display: grid; grid-template-columns: 1fr 58px auto auto 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .branch-row input { min-width: 0; }
 .branch-row label { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; }
+.lang-picker { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.lang-picker span { font-size: 12px; color: var(--ink-3); }
+.lang-picker select { font-size: 13px; }

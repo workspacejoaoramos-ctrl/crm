@@ -16,6 +16,9 @@ export interface Issue {
   nodeId?: string;
   path?: string;
   severity?: "error" | "warning";
+  /** Translatable code (see i18n "issues"); message is the Spanish fallback. */
+  code?: string;
+  params?: Record<string, string>;
   message: string;
 }
 

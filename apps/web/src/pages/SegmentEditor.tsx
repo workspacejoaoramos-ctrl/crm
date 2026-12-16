@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, type SegmentFields, type SegmentSummary } from "../lib/api";
 import { useApi, useBrand, useToast } from "../lib/hooks";
 import { fmtNum } from "../lib/labels";
+import { t } from "../i18n";
 import { ConditionBuilder, emptyGroup, type Group } from "../components/ConditionBuilder";
 
 interface Preview {
@@ -40,7 +41,7 @@ export function SegmentEditor() {
   useEffect(() => {
     const mine = ++seq.current;
     setCounting(true);
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const p = await api<Preview>(`/brands/${brand}/segments/preview`, { method: "POST", body: { definition } });
         if (mine === seq.current) {
@@ -53,12 +54,12 @@ export function SegmentEditor() {
         if (mine === seq.current) setCounting(false);
       }
     }, 500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [definition, brand]);
 
   async function save() {
     if (!name.trim()) {
-      toast.show("Ponle un nombre al segmento.");
+      toast.show(t("segments.needName"));
       return;
     }
     setSaving(true);
@@ -67,29 +68,29 @@ export function SegmentEditor() {
       if (isNew) {
         const r = await api<{ id: number; memberCount: number }>(`/brands/${brand}/segments`, { method: "POST", body });
         navigate(`/segmentos/${r.id}`, { replace: true });
-        toast.show(`Segmento creado con ${fmtNum(r.memberCount)} jugadores.`);
+        toast.show(t("segments.created", { n: fmtNum(r.memberCount) }));
       } else {
         const r = await api<{ memberCount: number }>(`/brands/${brand}/segments/${id}`, { method: "PUT", body });
-        toast.show(`Segmento guardado: ${fmtNum(r.memberCount)} jugadores.`);
+        toast.show(t("segments.saved", { n: fmtNum(r.memberCount) }));
       }
     } catch (e) {
-      toast.show(`No se guardó: ${(e as Error).message}`);
+      toast.show(t("common.notSaved", { error: (e as Error).message }));
     } finally {
       setSaving(false);
     }
   }
 
-  if (!fields) return <div className="page muted">Cargando…</div>;
+  if (!fields) return <div className="page muted">{t("common.loading")}</div>;
 
   return (
     <div className="page">
       <div className="page-head">
         <div>
-          <Link to="/segmentos" className="muted">Segmentos</Link>
-          <h1>{isNew ? "Nuevo segmento" : name || "Segmento"}</h1>
+          <Link to="/segmentos" className="muted">{t("segments.title")}</Link>
+          <h1>{isNew ? t("segments.new") : name || t("segments.segment")}</h1>
         </div>
         <button className="btn btn-primary" onClick={save} disabled={saving}>
-          {isNew ? "Crear segmento" : "Guardar cambios"}
+          {isNew ? t("segments.create") : t("common.saveChanges")}
         </button>
       </div>
       <div className="seg-layout">
@@ -97,21 +98,21 @@ export function SegmentEditor() {
           <div className="panel panel-pad" style={{ marginBottom: 16 }}>
             <div className="row">
               <label className="field grow">
-                <span>Nombre</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Depositantes inactivos" />
+                <span>{t("segments.name")}</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("segments.namePlaceholder")} />
               </label>
               <label className="field grow">
-                <span>Descripción</span>
-                <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Para la campaña de reactivación" />
+                <span>{t("segments.description")}</span>
+                <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("segments.descriptionPlaceholder")} />
               </label>
             </div>
           </div>
           <ConditionBuilder value={definition} onChange={setDefinition} fields={fields} segments={(segments ?? []).filter((s) => String(s.id) !== id)} />
         </div>
         <aside className="panel panel-pad audience" aria-live="polite">
-          <div className="muted" style={{ marginBottom: 6 }}>Público estimado</div>
+          <div className="muted" style={{ marginBottom: 6 }}>{t("segments.audience")}</div>
           <div className={`audience-count${counting ? " stale" : ""}`}>{preview ? fmtNum(preview.count) : "—"}</div>
-          <div className="muted" style={{ marginTop: 4 }}>jugadores de la marca</div>
+          <div className="muted" style={{ marginTop: 4 }}>{t("segments.audienceUnit")}</div>
           {previewError && <p className="err-text">{previewError}</p>}
           {preview && preview.sample.length > 0 && (
             <ul>
@@ -123,7 +124,7 @@ export function SegmentEditor() {
             </ul>
           )}
           <p className="muted" style={{ fontSize: 12.5, marginTop: 12 }}>
-            Las condiciones de actividad usan el historial completo de eventos, sin contar los estornos.
+            {t("segments.activityNote")}
           </p>
         </aside>
       </div>

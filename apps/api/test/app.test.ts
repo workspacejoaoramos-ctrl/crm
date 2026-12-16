@@ -180,7 +180,7 @@ describe("journeys API", () => {
     const id = created.json().id;
     const invalid = await app.inject({ method: "POST", url: `${base}/${id}/publish`, headers: auth });
     expect(invalid.statusCode).toBe(422);
-    expect(invalid.json().issues[0].message).toBe("La jornada necesita un disparador");
+    expect(invalid.json().issues[0]).toMatchObject({ code: "trigger_missing", message: "La jornada necesita un disparador" });
 
     await app.inject({ method: "PUT", url: `${base}/${id}`, headers: auth, payload: { name: "Bienvenida", graph } });
     const v1 = await app.inject({ method: "POST", url: `${base}/${id}/publish`, headers: auth });

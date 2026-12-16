@@ -1,5 +1,6 @@
 import type { SegmentFields, SegmentSummary } from "../lib/api";
-import { CHANNEL_LABELS, eventLabel } from "../lib/labels";
+import { CHANNELS, channelLabel, eventLabel, fieldLabel } from "../lib/labels";
+import { t, type Key } from "../i18n";
 
 /* Mirrors packages/segments/src/definition.ts */
 export type Condition =
@@ -20,32 +21,18 @@ export interface Group {
 
 export const emptyGroup = (): Group => ({ kind: "group", combinator: "and", conditions: [] });
 
-const NUMBER_OPS = [
-  ["gte", "es al menos"],
-  ["gt", "es mayor que"],
-  ["eq", "es igual a"],
-  ["neq", "es distinto de"],
-  ["lte", "es como máximo"],
-  ["lt", "es menor que"],
-] as const;
-const DATE_OPS = [
-  ["within_last_days", "en los últimos"],
-  ["not_within_last_days", "no en los últimos"],
-  ["after", "después del"],
-  ["before", "antes del"],
-  ["is_empty", "nunca"],
-  ["is_not_empty", "alguna vez"],
-] as const;
+const NUMBER_OPS = ["gte", "gt", "eq", "neq", "lte", "lt"] as const;
+const DATE_OPS = ["within_last_days", "not_within_last_days", "after", "before", "is_empty", "is_not_empty"] as const;
 
-const KINDS: [Condition["kind"], string][] = [
-  ["number", "Dato numérico"],
-  ["date", "Fecha"],
-  ["activity", "Actividad en un periodo"],
-  ["text", "País, idioma o estado"],
-  ["tag", "Etiqueta"],
-  ["attribute", "Atributo personalizado"],
-  ["consent", "Consentimiento"],
-  ["segment", "Otro segmento"],
+const KINDS: [Condition["kind"], Key][] = [
+  ["number", "cond.kindNumber"],
+  ["date", "cond.kindDate"],
+  ["activity", "cond.kindActivity"],
+  ["text", "cond.kindText"],
+  ["tag", "cond.kindTag"],
+  ["attribute", "cond.kindAttribute"],
+  ["consent", "cond.kindConsent"],
+  ["segment", "cond.kindSegment"],
 ];
 
 function defaultCondition(kind: Condition["kind"], fields: SegmentFields): Condition {
@@ -72,29 +59,29 @@ interface Props {
 export function ConditionBuilder({ value, onChange, fields, segments = [], depth = 0 }: Props) {
   const update = (i: number, c: Condition | Group) => onChange({ ...value, conditions: value.conditions.map((x, j) => (j === i ? c : x)) });
   const remove = (i: number) => onChange({ ...value, conditions: value.conditions.filter((_, j) => j !== i) });
-  const joiner = value.combinator === "and" ? "Y" : "O";
+  const joiner = value.combinator === "and" ? t("cond.and") : t("cond.or");
 
   return (
     <div className="group">
       <div className="group-head">
-        <span className="muted">{depth === 0 ? "Jugadores que cumplen" : "Grupo:"}</span>
-        <div className="segmented" role="group" aria-label="Combinar condiciones">
+        <span className="muted">{depth === 0 ? t("cond.playersMatching") : t("cond.group")}</span>
+        <div className="segmented" role="group" aria-label={t("cond.combine")}>
           <button type="button" aria-pressed={value.combinator === "and"} onClick={() => onChange({ ...value, combinator: "and" })}>
-            todas
+            {t("cond.all")}
           </button>
           <button type="button" aria-pressed={value.combinator === "or"} onClick={() => onChange({ ...value, combinator: "or" })}>
-            alguna
+            {t("cond.any")}
           </button>
         </div>
         <label className="row muted" style={{ gap: 4 }}>
           <input type="checkbox" checked={!!value.negate} onChange={(e) => onChange({ ...value, negate: e.target.checked })} />
-          excluir
+          {t("cond.exclude")}
         </label>
         <span className="grow" />
-        {depth > 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange({ ...value, conditions: [] })} aria-label="Vaciar grupo">Vaciar</button>}
+        {depth > 0 && <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange({ ...value, conditions: [] })} aria-label={t("cond.clearGroup")}>{t("cond.clear")}</button>}
       </div>
 
-      {value.conditions.length === 0 && <div className="muted" style={{ padding: "4px 0 8px" }}>Sin condiciones: incluye a todos los jugadores de la marca.</div>}
+      {value.conditions.length === 0 && <div className="muted" style={{ padding: "4px 0 8px" }}>{t("cond.noConditions")}</div>}
 
       {value.conditions.map((c, i) => (
         <div key={i}>
@@ -104,7 +91,7 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
               <div className="grow">
                 <ConditionBuilder value={c} onChange={(g) => update(i, g)} fields={fields} segments={segments} depth={depth + 1} />
               </div>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove(i)} aria-label="Quitar grupo">✕</button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove(i)} aria-label={t("cond.removeGroup")}>✕</button>
             </div>
           ) : (
             <ConditionRow value={c} onChange={(x) => update(i, x)} onRemove={() => remove(i)} fields={fields} segments={segments} />
@@ -114,23 +101,23 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
 
       <div className="row" style={{ marginTop: 8 }}>
         <select
-          aria-label="Agregar condición"
+          aria-label={t("cond.addCondition")}
           value=""
           onChange={(e) => {
             if (!e.target.value) return;
             onChange({ ...value, conditions: [...value.conditions, defaultCondition(e.target.value as Condition["kind"], fields)] });
           }}
         >
-          <option value="">+ Agregar condición…</option>
+          <option value="">{t("cond.addConditionOption")}</option>
           {KINDS.map(([k, label]) => (
             <option key={k} value={k}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </select>
         {depth < 3 && (
           <button type="button" className="btn btn-sm" onClick={() => onChange({ ...value, conditions: [...value.conditions, emptyGroup()] })}>
-            + Grupo
+            {t("cond.addGroup")}
           </button>
         )}
       </div>
@@ -140,14 +127,14 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
 
 function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { value: Condition; onChange: (c: Condition) => void; onRemove: () => void; fields: SegmentFields; segments: SegmentSummary[] }) {
   const set = (patch: Partial<Condition>) => onChange({ ...c, ...patch } as Condition);
-  const numberOps = NUMBER_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>);
+  const numberOps = NUMBER_OPS.map((v) => <option key={v} value={v}>{t(`cond.${v}`)}</option>);
 
   return (
     <div className="cond">
       {c.kind === "number" && (
         <>
           <select value={c.field} onChange={(e) => set({ field: e.target.value })}>
-            {fields.number.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            {fields.number.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.id)}</option>)}
           </select>
           <select value={c.op} onChange={(e) => set({ op: e.target.value })}>{numberOps}</select>
           <input type="number" value={c.value} onChange={(e) => set({ value: Number(e.target.value) })} style={{ width: 110 }} />
@@ -156,15 +143,15 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
       {c.kind === "date" && (
         <>
           <select value={c.field} onChange={(e) => set({ field: e.target.value })}>
-            {fields.date.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            {fields.date.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.id)}</option>)}
           </select>
           <select value={c.op} onChange={(e) => set({ op: e.target.value, value: e.target.value.includes("within") ? 7 : e.target.value.includes("empty") ? undefined : new Date().toISOString().slice(0, 10) })}>
-            {DATE_OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {DATE_OPS.map((v) => <option key={v} value={v}>{t(`cond.${v}`)}</option>)}
           </select>
           {c.op.includes("within") && (
             <>
               <input type="number" min={1} value={Number(c.value ?? 7)} onChange={(e) => set({ value: Number(e.target.value) })} style={{ width: 80 }} />
-              <span className="muted">días</span>
+              <span className="muted">{t("common.days")}</span>
             </>
           )}
           {(c.op === "before" || c.op === "after") && <input type="date" value={String(c.value ?? "")} onChange={(e) => set({ value: e.target.value })} />}
@@ -173,15 +160,15 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
       {c.kind === "activity" && (
         <>
           <select value={c.metric} onChange={(e) => set({ metric: e.target.value as "count" | "sum" })}>
-            <option value="count">Cantidad de</option>
-            <option value="sum">Monto total de</option>
+            <option value="count">{t("cond.countOf")}</option>
+            <option value="sum">{t("cond.sumOf")}</option>
           </select>
           <select value={c.eventType} onChange={(e) => set({ eventType: e.target.value })}>
             {fields.eventTypes.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
           </select>
-          <span className="muted">en</span>
+          <span className="muted">{t("cond.in")}</span>
           <input type="number" min={1} value={c.windowDays} onChange={(e) => set({ windowDays: Number(e.target.value) })} style={{ width: 70 }} />
-          <span className="muted">días</span>
+          <span className="muted">{t("common.days")}</span>
           <select value={c.op} onChange={(e) => set({ op: e.target.value })}>{numberOps}</select>
           <input type="number" value={c.value} onChange={(e) => set({ value: Number(e.target.value) })} style={{ width: 100 }} />
         </>
@@ -189,17 +176,17 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
       {c.kind === "text" && (
         <>
           <select value={c.field} onChange={(e) => set({ field: e.target.value, value: e.target.value === "rg_status" ? "none" : "" })}>
-            {fields.text.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            {fields.text.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.id)}</option>)}
           </select>
           <select value={c.op} onChange={(e) => set({ op: e.target.value })}>
-            <option value="eq">es</option>
-            <option value="neq">no es</option>
+            <option value="eq">{t("cond.is")}</option>
+            <option value="neq">{t("cond.isNot")}</option>
           </select>
           {c.field === "rg_status" ? (
             <select value={String(c.value)} onChange={(e) => set({ value: e.target.value })}>
-              <option value="none">sin restricción</option>
-              <option value="self_exclusion">autoexclusión</option>
-              <option value="cooling_off">pausa temporal</option>
+              <option value="none">{t("cond.rgNone")}</option>
+              <option value="self_exclusion">{t("cond.rgSelfExclusion")}</option>
+              <option value="cooling_off">{t("cond.rgCoolingOff")}</option>
             </select>
           ) : (
             <input value={String(c.value)} onChange={(e) => set({ value: e.target.value })} placeholder={c.field === "country" ? "MX" : ""} style={{ width: 160 }} />
@@ -208,31 +195,31 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
       )}
       {c.kind === "tag" && (
         <>
-          <span className="muted">Etiqueta</span>
+          <span className="muted">{t("cond.kindTag")}</span>
           <select value={c.op} onChange={(e) => set({ op: e.target.value as "has" | "not_has" })}>
-            <option value="has">tiene</option>
-            <option value="not_has">no tiene</option>
+            <option value="has">{t("cond.has")}</option>
+            <option value="not_has">{t("cond.notHas")}</option>
           </select>
           <input value={c.value} onChange={(e) => set({ value: e.target.value })} placeholder="vip" />
         </>
       )}
       {c.kind === "attribute" && (
         <>
-          <input value={c.key} onChange={(e) => set({ key: e.target.value })} placeholder="favoriteGame" aria-label="Atributo" />
+          <input value={c.key} onChange={(e) => set({ key: e.target.value })} placeholder="favoriteGame" aria-label={t("cond.attribute")} />
           <select value={c.op} onChange={(e) => set({ op: e.target.value })}>
-            <option value="eq">es</option>
-            <option value="neq">no es</option>
-            <option value="gt">es mayor que</option>
-            <option value="lt">es menor que</option>
-            <option value="exists">existe</option>
-            <option value="not_exists">no existe</option>
+            <option value="eq">{t("cond.is")}</option>
+            <option value="neq">{t("cond.isNot")}</option>
+            <option value="gt">{t("cond.gt")}</option>
+            <option value="lt">{t("cond.lt")}</option>
+            <option value="exists">{t("cond.exists")}</option>
+            <option value="not_exists">{t("cond.notExists")}</option>
           </select>
           {!c.op.includes("exists") && (
             <input
               value={String(c.value ?? "")}
               onChange={(e) => set({ value: c.op === "gt" || c.op === "lt" ? Number(e.target.value) : e.target.value })}
               placeholder="ruleta"
-              aria-label="Valor"
+              aria-label={t("cond.value")}
             />
           )}
         </>
@@ -240,28 +227,28 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
       {c.kind === "consent" && (
         <>
           <select value={String(c.granted)} onChange={(e) => set({ granted: e.target.value === "true" })}>
-            <option value="true">Aceptó recibir</option>
-            <option value="false">No aceptó recibir</option>
+            <option value="true">{t("cond.consented")}</option>
+            <option value="false">{t("cond.notConsented")}</option>
           </select>
           <select value={c.channel} onChange={(e) => set({ channel: e.target.value })}>
-            {Object.entries(CHANNEL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {CHANNELS.map((k) => <option key={k} value={k}>{channelLabel(k)}</option>)}
           </select>
         </>
       )}
       {c.kind === "segment" && (
         <>
           <select value={c.op} onChange={(e) => set({ op: e.target.value as "in" | "not_in" })}>
-            <option value="in">Está en</option>
-            <option value="not_in">No está en</option>
+            <option value="in">{t("cond.inSegment")}</option>
+            <option value="not_in">{t("cond.notInSegment")}</option>
           </select>
           <select value={c.segmentId} onChange={(e) => set({ segmentId: Number(e.target.value) })}>
-            <option value={0}>Elige un segmento…</option>
+            <option value={0}>{t("cond.chooseSegment")}</option>
             {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </>
       )}
       <span className="grow" />
-      <button type="button" className="btn btn-quiet btn-sm" onClick={onRemove} aria-label="Quitar condición">✕</button>
+      <button type="button" className="btn btn-quiet btn-sm" onClick={onRemove} aria-label={t("cond.removeCondition")}>✕</button>
     </div>
   );
 }

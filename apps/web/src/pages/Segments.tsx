@@ -2,6 +2,7 @@ import { useNavigate } from "react-router";
 import type { SegmentSummary } from "../lib/api";
 import { useApi, useBrand } from "../lib/hooks";
 import { fmtAgo, fmtNum } from "../lib/labels";
+import { t } from "../i18n";
 
 export function SegmentsPage() {
   const brand = useBrand();
@@ -12,28 +13,28 @@ export function SegmentsPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1>Segmentos</h1>
-          <p>Grupos de jugadores definidos por perfil y actividad. Se recalculan solos y pueden disparar jornadas.</p>
+          <h1>{t("segments.title")}</h1>
+          <p>{t("segments.intro")}</p>
         </div>
-        <button className="btn btn-primary" onClick={() => navigate("/segmentos/nuevo")}>Nuevo segmento</button>
+        <button className="btn btn-primary" onClick={() => navigate("/segmentos/nuevo")}>{t("segments.new")}</button>
       </div>
       {error && <div className="notice notice-danger">{error.message}</div>}
       <div className="panel">
         {loading && !data ? (
-          <div className="empty">Cargando segmentos…</div>
+          <div className="empty">{t("segments.loading")}</div>
         ) : !data?.length ? (
           <div className="empty">
-            <h3>Todavía no hay segmentos</h3>
-            <p>Por ejemplo: jugadores que depositaron en los últimos 30 días pero no apostaron en la última semana.</p>
-            <button className="btn btn-primary" onClick={() => navigate("/segmentos/nuevo")}>Crear segmento</button>
+            <h3>{t("segments.emptyTitle")}</h3>
+            <p>{t("segments.emptyText")}</p>
+            <button className="btn btn-primary" onClick={() => navigate("/segmentos/nuevo")}>{t("segments.create")}</button>
           </div>
         ) : (
           <table className="data">
             <thead>
               <tr>
-                <th>Segmento</th>
-                <th className="num">Jugadores</th>
-                <th className="num">Calculado</th>
+                <th>{t("segments.colSegment")}</th>
+                <th className="num">{t("segments.colPlayers")}</th>
+                <th className="num">{t("segments.colComputed")}</th>
               </tr>
             </thead>
             <tbody>

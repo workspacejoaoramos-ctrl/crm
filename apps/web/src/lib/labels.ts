@@ -1,64 +1,28 @@
-/** Spanish (es-MX) labels for values that come from the API. */
+import { intlLocale, t, tMaybe } from "../i18n";
 
-export const EVENT_LABELS: Record<string, string> = {
-  player_registered: "Registro",
-  player_updated: "Actualización de perfil",
-  login: "Inicio de sesión",
-  deposit: "Depósito",
-  withdrawal: "Retiro",
-  casino_bet: "Apuesta de casino",
-  casino_win: "Ganancia de casino",
-  sports_bet: "Apuesta deportiva",
-  sports_settlement: "Liquidación deportiva",
-  consent_changed: "Cambio de consentimiento",
-  responsible_gaming: "Juego responsable",
-};
-export const eventLabel = (t: string) => EVENT_LABELS[t] ?? t.replace(/^custom\./, "");
+/** Labels for values that come from the API, in the back-office language. */
+export const eventLabel = (type: string) => tMaybe(`events.${type}`) ?? type.replace(/^custom\./, "");
+export const channelLabel = (ch: string) => tMaybe(`channels.${ch}`) ?? ch;
+export const CHANNELS = ["email", "sms", "push", "popup", "inbox"] as const;
+export const blockReasonLabel = (r: string) => tMaybe(`blockReasons.${r}`) ?? r;
+export const messageStatusLabel = (s: string) => tMaybe(`messageStatus.${s}`) ?? s;
+export const journeyStatusLabel = (s: string) => tMaybe(`journeyStatus.${s}`) ?? s;
+export const rgLabel = (s: string) => tMaybe(`rg.${s}`) ?? s;
+export const fieldLabel = (id: string) => tMaybe(`fields.${id}`) ?? id;
+export const nodeLabel = (type: string) => tMaybe(`nodes.${type}.label`) ?? type;
+export const nodeDescription = (type: string) => tMaybe(`nodes.${type}.description`) ?? "";
+/** ISO weekday 1 (Monday) … 7 (Sunday). */
+export const weekdayLabel = (d: number) => tMaybe(`weekdays.${d}`) ?? String(d);
 
-export const CHANNEL_LABELS: Record<string, string> = { email: "Email", sms: "SMS", push: "Push", popup: "Popup", inbox: "Buzón" };
-
-export const BLOCK_REASONS: Record<string, string> = {
-  channel_paused: "Canal pausado",
-  channel_not_supported: "Canal sin proveedor",
-  player_not_found: "Jugador inexistente",
-  responsible_gaming: "Juego responsable",
-  no_consent: "Sin consentimiento",
-  suppressed: "REPEP o baja",
-  missing_contact: "Sin contacto",
-  contact_undeliverable: "Contacto inválido",
-  missing_permit: "Marca sin permiso SEGOB",
-  frequency_cap: "Límite por jugador",
-  min_interval: "Intervalo mínimo",
-  global_cap: "Límite diario de la marca",
-};
-
-export const MESSAGE_STATUS: Record<string, string> = {
-  pending: "En cola",
-  processing: "Procesando",
-  deferred: "Programado",
-  blocked: "Bloqueado",
-  sending: "Enviando",
-  sent: "Enviado",
-  failed: "Falló",
-  unknown: "Sin confirmar",
-};
-
-export const JOURNEY_STATUS: Record<string, string> = { draft: "Borrador", active: "Activa", paused: "Pausada", archived: "Archivada" };
-
-export const RG_LABELS: Record<string, string> = { none: "Sin restricción", self_exclusion: "Autoexclusión", cooling_off: "Pausa temporal" };
-
-export const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-
-const money = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
-const num = new Intl.NumberFormat("es-MX");
-const date = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
-const relative = new Intl.RelativeTimeFormat("es-MX", { numeric: "auto" });
-
-export const fmtMoney = (v: number | string) => money.format(Number(v));
-export const fmtNum = (v: number) => num.format(v);
-export const fmtDate = (v: string | null | undefined) => (v ? date.format(new Date(v)) : "—");
+// Money stays in MXN (the operation's currency); only the number format follows the language.
+export const fmtMoney = (v: number | string) =>
+  new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "MXN", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0 }).format(Number(v));
+export const fmtNum = (v: number) => new Intl.NumberFormat(intlLocale()).format(v);
+export const fmtDate = (v: string | null | undefined) =>
+  v ? new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "—";
 export function fmtAgo(v: string | null | undefined): string {
-  if (!v) return "nunca";
+  if (!v) return t("common.never");
+  const relative = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
   const diff = (new Date(v).getTime() - Date.now()) / 1000;
   const abs = Math.abs(diff);
   if (abs < 3600) return relative.format(Math.round(diff / 60), "minute");
@@ -66,16 +30,19 @@ export function fmtAgo(v: string | null | undefined): string {
   return relative.format(Math.round(diff / 86400), "day");
 }
 
-const TZ_LABELS: Record<string, string> = {
-  "America/Mexico_City": "Centro",
-  "America/Monterrey": "Centro",
-  "America/Merida": "Centro",
-  "America/Cancun": "Sureste",
-  "America/Chihuahua": "Pacífico-Centro",
-  "America/Mazatlan": "Pacífico",
-  "America/Hermosillo": "Sonora",
-  "America/Tijuana": "Noroeste",
+const TZ_REGION: Record<string, "center" | "southeast" | "pacificCenter" | "pacific" | "sonora" | "northwest"> = {
+  "America/Mexico_City": "center",
+  "America/Monterrey": "center",
+  "America/Merida": "center",
+  "America/Cancun": "southeast",
+  "America/Chihuahua": "pacificCenter",
+  "America/Mazatlan": "pacific",
+  "America/Hermosillo": "sonora",
+  "America/Tijuana": "northwest",
 };
 /** Mexican time-zone region in plain words (players care about local time, not IANA ids). */
-export const tzLabel = (tz: string | null | undefined) => (tz ? (TZ_LABELS[tz] ?? tz.replace(/^.*\//, "").replaceAll("_", " ")) : null);
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export function tzLabel(tz: string | null | undefined): string | null {
+  if (!tz) return null;
+  const region = TZ_REGION[tz];
+  return region ? t(`tz.${region}`) : tz.replace(/^.*\//, "").replaceAll("_", " ");
+}
