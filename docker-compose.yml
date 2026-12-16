@@ -148,6 +148,12 @@ services:
       kafka: { condition: service_healthy }
       temporal: { condition: service_started }
 
+  # Back office (es-MX) at http://localhost:8080
+  web:
+    build: { context: ., target: web }
+    ports: ["8080:80"]
+    depends_on: [api]
+
 volumes:
   temporal:
   redis:
