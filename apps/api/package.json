@@ -15,7 +15,9 @@
     "@crm/bus": "workspace:*",
     "@crm/core": "workspace:*",
     "@crm/db": "workspace:*",
+    "@crm/journeys": "workspace:*",
     "@crm/messaging": "workspace:*",
+    "@temporalio/client": "^1.28.0",
     "@crm/segments": "workspace:*",
     "zod": "^4.6.7",
     "fastify": "^5.12.10"

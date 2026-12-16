@@ -16,6 +16,8 @@ export interface BatchOutcome {
   rows: EventRow[];
   deadLetters: DeadLetter[];
   results: ApplyResult[];
+  /** Events applied for the first time, to publish downstream (journeys). Duplicates excluded. */
+  applied: CanonicalEvent[];
 }
 
 /**
@@ -26,7 +28,7 @@ export interface BatchOutcome {
  * the Postgres commit.
  */
 export async function handleBatch(pool: Pool, messages: RawMessage[], now = new Date()): Promise<BatchOutcome> {
-  const out: BatchOutcome = { rows: [], deadLetters: [], results: [] };
+  const out: BatchOutcome = { rows: [], deadLetters: [], results: [], applied: [] };
   for (const message of messages) {
     let event: CanonicalEvent;
     try {
@@ -36,7 +38,9 @@ export async function handleBatch(pool: Pool, messages: RawMessage[], now = new 
       continue;
     }
     try {
-      out.results.push(await withTransaction(pool, (db) => applyEvent(db, event)));
+      const result = await withTransaction(pool, (db) => applyEvent(db, event));
+      out.results.push(result);
+      if (result === "applied") out.applied.push(event);
     } catch (err) {
       if (err instanceof UnknownBrandError) {
         out.deadLetters.push({ message, reason: "unknown_brand" });

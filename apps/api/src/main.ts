@@ -1,5 +1,6 @@
 import { TOPICS, createKafka, createProducer, ensureTopics, eventKey } from "@crm/bus";
 import { createClickHouse, createPool } from "@crm/db";
+import { Client as TemporalClient, Connection } from "@temporalio/client";
 import { buildApp } from "./app.js";
 
 const env = (name: string, fallback?: string): string => {
@@ -14,7 +15,15 @@ await ensureTopics(kafka, Number(env("KAFKA_PARTITIONS", "12")));
 const producer = await createProducer(kafka);
 
 const ch = createClickHouse(env("CLICKHOUSE_URL", "http://localhost:8123"));
+let temporal: TemporalClient | null = null;
+try {
+  const connection = await Connection.connect({ address: env("TEMPORAL_ADDRESS", "localhost:7233"), connectTimeout: "5s" });
+  temporal = new TemporalClient({ connection, namespace: env("TEMPORAL_NAMESPACE", "default") });
+} catch (err) {
+  console.warn(`Temporal unavailable, scheduled campaigns cannot be published: ${(err as Error).message}`);
+}
 const app = buildApp({
+  temporal,
   ch,
   adminToken: env("ADMIN_TOKEN"),
   pool,

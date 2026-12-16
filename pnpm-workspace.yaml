@@ -4,3 +4,5 @@ packages:
 onlyBuiltDependencies:
   - "@confluentinc/kafka-javascript"
   - esbuild
+  - "@swc/core"
+  - protobufjs

@@ -5,6 +5,8 @@ export const TOPICS = {
   events: "crm.events.v1",
   /** Messages the worker could not process, with the reason in a header. */
   eventsDlq: "crm.events.dlq.v1",
+  /** Events after the ingest worker applied them (first time only). Journeys consume this. */
+  eventsProcessed: "crm.events.processed.v1",
   /** Requests to send one message, keyed by brand:playerId. Only the dispatcher consumes them. */
   sendRequests: "crm.send.v1",
   sendRequestsDlq: "crm.send.dlq.v1",

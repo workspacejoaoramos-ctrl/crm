@@ -2,9 +2,11 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { getAdapter, listAdapters, type CanonicalEvent } from "@crm/core";
 import { sendRequestSchema, verifyUnsubscribe, type SendRequest } from "@crm/messaging";
 import type { ClickHouseClient, Pool } from "@crm/db";
+import type { Client as TemporalClient } from "@temporalio/client";
 import { ZodError } from "zod";
 import { adminAuth } from "./admin/auth.js";
 import { brandRoutes } from "./admin/brands.js";
+import { journeyRoutes } from "./admin/journeys.js";
 import { playerRoutes } from "./admin/players.js";
 import { segmentRoutes } from "./admin/segments.js";
 import { ApiKeyResolver } from "./auth.js";
@@ -17,6 +19,8 @@ export interface AppDeps {
   unsubscribeSecret: string;
   ch: ClickHouseClient;
   adminToken: string;
+  /** Needed to schedule campaigns; null when Temporal is not reachable. */
+  temporal: TemporalClient | null;
   logLevel?: string;
 }
 
@@ -56,6 +60,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       brandRoutes(admin, deps);
       segmentRoutes(admin, deps);
       playerRoutes(admin, deps);
+      journeyRoutes(admin, deps);
     },
     { prefix: "/admin/v1" },
   );

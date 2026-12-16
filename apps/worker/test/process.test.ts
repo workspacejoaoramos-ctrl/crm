@@ -54,9 +54,10 @@ describe("ingest worker", () => {
 
   it("is idempotent: a replayed event changes nothing but still yields a ClickHouse row", async () => {
     const deposit = ev({ type: "deposit", amount: { value: 100 } });
-    await run(deposit);
+    expect((await run(deposit)).applied).toHaveLength(1);
     const second = await run(deposit);
     expect(second.results).toEqual(["duplicate"]);
+    expect(second.applied).toHaveLength(0); // journeys never see a replayed event
     expect(second.rows).toHaveLength(1);
     expect((await player()).deposit_count).toBe(1);
   });
