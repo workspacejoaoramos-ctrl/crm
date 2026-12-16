@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createPool, migratePostgres, type Pool } from "@crm/db";
+import { createClickHouse, createPool, migratePostgres, type Pool } from "@crm/db";
 import type { CanonicalEvent } from "@crm/core";
 import { buildApp } from "../src/app.js";
 import { hashKey } from "../src/auth.js";
@@ -21,6 +21,8 @@ beforeAll(async () => {
     pool,
     logLevel: "silent",
     unsubscribeSecret: "s",
+    ch: createClickHouse(process.env.TEST_CLICKHOUSE_URL ?? "http://crm:crm@localhost:8123/crm_test"),
+    adminToken: "admin-token",
     publish: async (events) => void published.push(...events),
     publishSend: async (r) => void sends.push(...r),
   });
@@ -106,5 +108,56 @@ describe("messages and unsubscribe", () => {
     expect(post.statusCode).toBe(200);
     expect(published[0]).toMatchObject({ type: "consent_changed", playerId: "p-1", properties: { channel: "email", granted: false } });
     expect((await app.inject({ method: "POST", url: "/u/forged.token" })).statusCode).toBe(404);
+  });
+});
+
+describe("back office API", () => {
+  const auth = { authorization: "Bearer admin-token" };
+
+  it("requires the admin token", async () => {
+    expect((await app.inject({ method: "GET", url: "/admin/v1/brands" })).statusCode).toBe(401);
+    const wrong = await app.inject({ method: "GET", url: "/admin/v1/brands", headers: { authorization: "Bearer nope-nope-n" } });
+    expect(wrong.statusCode).toBe(401);
+  });
+
+  it("updates brand settings and validates them", async () => {
+    const ok = await app.inject({
+      method: "PATCH",
+      url: "/admin/v1/brands/marca-mx",
+      headers: auth,
+      payload: { segobPermit: "DGJS/1", pausedChannels: ["sms"] },
+    });
+    expect(ok.json()).toMatchObject({ segobPermit: "DGJS/1", pausedChannels: ["sms"], consentMode: "opt_in" });
+    const bad = await app.inject({ method: "PATCH", url: "/admin/v1/brands/marca-mx", headers: auth, payload: { consentMode: "maybe" } });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("creates a segment, computes it and rejects invalid definitions", async () => {
+    await pool.query("INSERT INTO players (brand_id, external_id, deposit_count) VALUES ('marca-mx', 'seg-1', 3), ('marca-mx', 'seg-2', 0)");
+    const definition = { kind: "group", combinator: "and", conditions: [{ kind: "number", field: "deposit_count", op: "gt", value: 0 }] };
+    const base = "/admin/v1/brands/marca-mx/segments";
+    const preview = await app.inject({ method: "POST", url: `${base}/preview`, headers: auth, payload: { definition } });
+    expect(preview.json().count).toBe(1);
+    const created = await app.inject({ method: "POST", url: base, headers: auth, payload: { name: "Depositantes", definition } });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().memberCount).toBe(1);
+    const dup = await app.inject({ method: "POST", url: base, headers: auth, payload: { name: "Depositantes", definition } });
+    expect(dup.statusCode).toBe(409);
+    const bad = await app.inject({
+      method: "POST",
+      url: `${base}/preview`,
+      headers: auth,
+      payload: { definition: { kind: "group", combinator: "xor", conditions: [] } },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("shows a player with masked contact data", async () => {
+    await pool.query(
+      `INSERT INTO player_contacts (player_id, email, phone) SELECT id, 'secreto@example.mx', '+525512345678' FROM players WHERE external_id = 'seg-1'`,
+    );
+    const res = await app.inject({ method: "GET", url: "/admin/v1/brands/marca-mx/players/seg-1", headers: auth });
+    expect(res.json().contacts).toMatchObject({ email: "se***@example.mx", phone: "+525******78" });
+    expect(res.json().segments.map((s: { name: string }) => s.name)).toEqual(["Depositantes"]);
   });
 });

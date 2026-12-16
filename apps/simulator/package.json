@@ -1,0 +1,13 @@
+{
+  "name": "@crm/simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js"
+  },
+  "dependencies": { "@crm/core": "workspace:*" },
+  "devDependencies": { "@types/node": "^22.19.0", "typescript": "^5.9.3" }
+}
