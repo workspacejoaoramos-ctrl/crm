@@ -146,7 +146,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/schibsted-grotesk':
+      '@fontsource-variable/roboto':
         specifier: ^5.3.1
         version: 5.3.1
       '@xyflow/react':
@@ -593,8 +593,8 @@ packages:
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
 
-  '@fontsource-variable/schibsted-grotesk@5.3.1':
-    resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
+  '@fontsource-variable/roboto@5.3.1':
+    resolution: {integrity: sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -2666,7 +2666,7 @@ snapshots:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
 
-  '@fontsource-variable/schibsted-grotesk@5.3.1': {}
+  '@fontsource-variable/roboto@5.3.1': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

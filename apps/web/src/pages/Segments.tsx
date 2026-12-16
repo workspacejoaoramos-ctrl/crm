@@ -10,7 +10,7 @@ export function SegmentsPage() {
   const { data, loading, error } = useApi<SegmentSummary[]>(`/brands/${brand}/segments`);
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <div>
           <h1>{t("segments.title")}</h1>
@@ -32,6 +32,7 @@ export function SegmentsPage() {
           <table className="data">
             <thead>
               <tr>
+                <th className="col-id">{t("common.id")}</th>
                 <th>{t("segments.colSegment")}</th>
                 <th className="num">{t("segments.colPlayers")}</th>
                 <th className="num">{t("segments.colComputed")}</th>
@@ -40,8 +41,9 @@ export function SegmentsPage() {
             <tbody>
               {data.map((s) => (
                 <tr key={s.id} className="link" onClick={() => navigate(`/segmentos/${s.id}`)}>
+                  <td className="col-id">{s.id}</td>
                   <td className="title-cell">
-                    <strong>{s.name}</strong>
+                    <span className="link-strong">{s.name}</span>
                     {s.description && <span>{s.description}</span>}
                   </td>
                   <td className="num">{fmtNum(s.memberCount)}</td>

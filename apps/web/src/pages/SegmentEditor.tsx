@@ -84,30 +84,42 @@ export function SegmentEditor() {
 
   return (
     <div className="page">
+      <div className="crumbs">
+        <Link to="/segmentos">{t("segments.title")}</Link>
+        {!isNew && <> / {t("common.id")}: {id}</>}
+      </div>
       <div className="page-head">
-        <div>
-          <Link to="/segmentos" className="muted">{t("segments.title")}</Link>
-          <h1>{isNew ? t("segments.new") : name || t("segments.segment")}</h1>
-        </div>
+        <h1 className="row">
+          <Link to="/segmentos" className="back-link" aria-label={t("segments.title")}>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M13 8H3m4-4L3 8l4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+          {isNew ? t("segments.new") : name || t("segments.segment")}
+        </h1>
         <button className="btn btn-primary" onClick={save} disabled={saving}>
           {isNew ? t("segments.create") : t("common.saveChanges")}
         </button>
       </div>
       <div className="seg-layout">
         <div>
-          <div className="panel panel-pad" style={{ marginBottom: 16 }}>
-            <div className="row">
-              <label className="field grow">
-                <span>{t("segments.name")}</span>
+          <section className="card" style={{ marginBottom: 14 }}>
+            <header className="card-head"><span className="card-dot" aria-hidden="true" />{t("segments.details")}</header>
+            <div className="form-rows">
+              <label className="form-row">
+                <span className="form-label">{t("segments.name")} <i>*</i></span>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("segments.namePlaceholder")} />
               </label>
-              <label className="field grow">
-                <span>{t("segments.description")}</span>
+              <label className="form-row">
+                <span className="form-label">{t("segments.description")}</span>
                 <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("segments.descriptionPlaceholder")} />
               </label>
             </div>
-          </div>
-          <ConditionBuilder value={definition} onChange={setDefinition} fields={fields} segments={(segments ?? []).filter((s) => String(s.id) !== id)} />
+          </section>
+          <section className="card">
+            <header className="card-head"><span className="card-dot" aria-hidden="true" />{t("segments.conditions")}</header>
+            <div style={{ padding: 12 }}>
+              <ConditionBuilder value={definition} onChange={setDefinition} fields={fields} segments={(segments ?? []).filter((s) => String(s.id) !== id)} />
+            </div>
+          </section>
         </div>
         <aside className="panel panel-pad audience" aria-live="polite">
           <div className="muted" style={{ marginBottom: 6 }}>{t("segments.audience")}</div>

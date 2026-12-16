@@ -8,7 +8,9 @@ interface Props {
   type: string;
   config: Record<string, unknown>;
   onChange: (config: Record<string, unknown>) => void;
-  onDelete: () => void;
+  onDelete?: () => void;
+  /** Inside the step dialog: the dialog shows the title and the delete action. */
+  inModal?: boolean;
   catalog: NodeCatalog;
   fields: SegmentFields;
   segments: SegmentSummary[];
@@ -19,7 +21,7 @@ interface Props {
 /** Approximate length of the short legal footer the dispatcher appends to marketing SMS. */
 const SMS_FOOTER_CHARS = 80;
 
-export function Inspector({ type, config: c, onChange, onDelete, catalog, fields, segments, errors }: Props) {
+export function Inspector({ type, config: c, onChange, onDelete, inModal = false, catalog, fields, segments, errors }: Props) {
   const set = (patch: Record<string, unknown>) => onChange({ ...c, ...patch });
   const meta = catalog[type];
   const str = (k: string) => String(c[k] ?? "");
@@ -27,13 +29,15 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
 
   return (
     <div>
-      <div className={`inspector-head g-${meta?.group}`}>
-        <Glyph type={type} />
-        <div>
-          <h2>{nodeLabel(type)}</h2>
-          <p>{nodeDescription(type)}</p>
+      {!inModal && (
+        <div className={`inspector-head g-${meta?.group}`}>
+          <Glyph type={type} />
+          <div>
+            <h2>{nodeLabel(type)}</h2>
+            <p>{nodeDescription(type)}</p>
+          </div>
         </div>
-      </div>
+      )}
       {errors.length > 0 && (
         <div className="notice notice-danger" style={{ marginBottom: 12 }}>
           {errors.map((e) => <div key={e}>{e}</div>)}
@@ -208,10 +212,14 @@ export function Inspector({ type, config: c, onChange, onDelete, catalog, fields
 
       {type === "stop" && <p className="muted">{t("inspector.stopHelp")}</p>}
 
-      <hr />
-      <button className="btn btn-danger btn-sm" onClick={onDelete}>
-        {t("inspector.deleteStep")}
-      </button>
+      {!inModal && onDelete && (
+        <>
+          <hr />
+          <button className="btn btn-danger btn-sm" onClick={onDelete}>
+            {t("inspector.deleteStep")}
+          </button>
+        </>
+      )}
     </div>
   );
 }

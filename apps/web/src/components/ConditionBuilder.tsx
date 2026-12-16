@@ -64,8 +64,8 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
   return (
     <div className="group">
       <div className="group-head">
-        <span className="muted">{depth === 0 ? t("cond.playersMatching") : t("cond.group")}</span>
-        <div className="segmented" role="group" aria-label={t("cond.combine")}>
+        <span className="muted">{t("cond.match")}</span>
+        <div className="match-toggle" role="group" aria-label={t("cond.combine")}>
           <button type="button" aria-pressed={value.combinator === "and"} onClick={() => onChange({ ...value, combinator: "and" })}>
             {t("cond.all")}
           </button>
@@ -73,6 +73,7 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
             {t("cond.any")}
           </button>
         </div>
+        <span className="muted">{t("cond.ofFollowing")}</span>
         <label className="row muted" style={{ gap: 4 }}>
           <input type="checkbox" checked={!!value.negate} onChange={(e) => onChange({ ...value, negate: e.target.checked })} />
           {t("cond.exclude")}
@@ -91,7 +92,7 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
               <div className="grow">
                 <ConditionBuilder value={c} onChange={(g) => update(i, g)} fields={fields} segments={segments} depth={depth + 1} />
               </div>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove(i)} aria-label={t("cond.removeGroup")}>✕</button>
+              <button type="button" className="btn-remove" onClick={() => remove(i)} aria-label={t("cond.removeGroup")} />
             </div>
           ) : (
             <ConditionRow value={c} onChange={(x) => update(i, x)} onRemove={() => remove(i)} fields={fields} segments={segments} />
@@ -101,6 +102,7 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
 
       <div className="row" style={{ marginTop: 8 }}>
         <select
+          className="add-cond"
           aria-label={t("cond.addCondition")}
           value=""
           onChange={(e) => {
@@ -116,7 +118,7 @@ export function ConditionBuilder({ value, onChange, fields, segments = [], depth
           ))}
         </select>
         {depth < 3 && (
-          <button type="button" className="btn btn-sm" onClick={() => onChange({ ...value, conditions: [...value.conditions, emptyGroup()] })}>
+          <button type="button" className="btn btn-sm btn-outline-gold" onClick={() => onChange({ ...value, conditions: [...value.conditions, emptyGroup()] })}>
             {t("cond.addGroup")}
           </button>
         )}
@@ -248,7 +250,7 @@ function ConditionRow({ value: c, onChange, onRemove, fields, segments }: { valu
         </>
       )}
       <span className="grow" />
-      <button type="button" className="btn btn-quiet btn-sm" onClick={onRemove} aria-label={t("cond.removeCondition")}>✕</button>
+      <button type="button" className="btn-remove" onClick={onRemove} aria-label={t("cond.removeCondition")} />
     </div>
   );
 }

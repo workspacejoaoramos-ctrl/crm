@@ -63,8 +63,14 @@ export interface JourneySummary {
   status: "draft" | "active" | "paused" | "archived";
   updatedAt: string;
   activeVersion: number | null;
+  createdAt: string;
   triggerType: string | null;
+  triggerConfig: Record<string, unknown> | null;
+  /** Sum of control-group branches of A/B splits, in percent. */
+  controlPercent: number;
   entered: number;
+  entered7d: number;
+  converted7d: number;
   running: number;
   converted: number;
 }
@@ -99,6 +105,7 @@ export interface Journey {
   settings: JourneySettings;
   activeVersionId: number | null;
   activeVersion: number | null;
+  createdAt: string;
 }
 export interface JourneyStats {
   versionId: number | null;
