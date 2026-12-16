@@ -1,5 +1,5 @@
 import { TOPICS, createKafka, createProducer, ensureTopics, eventKey } from "@crm/bus";
-import { createPool } from "@crm/db";
+import { createClickHouse, createPool } from "@crm/db";
 import { buildApp } from "./app.js";
 
 const env = (name: string, fallback?: string): string => {
@@ -13,7 +13,10 @@ const kafka = createKafka(env("KAFKA_BROKERS", "localhost:9092"), "crm-api");
 await ensureTopics(kafka, Number(env("KAFKA_PARTITIONS", "12")));
 const producer = await createProducer(kafka);
 
+const ch = createClickHouse(env("CLICKHOUSE_URL", "http://localhost:8123"));
 const app = buildApp({
+  ch,
+  adminToken: env("ADMIN_TOKEN"),
   pool,
   logLevel: env("LOG_LEVEL", "info"),
   unsubscribeSecret: env("UNSUBSCRIBE_SECRET"),

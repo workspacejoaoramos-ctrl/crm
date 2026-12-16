@@ -40,6 +40,18 @@ describe("ingest worker", () => {
     expect(p.last_deposit_at.toISOString()).toBe("2026-12-12T10:00:00.000Z");
   });
 
+  it("aggregates bets, wins, settlements and withdrawals", async () => {
+    await run(
+      ev({ type: "casino_bet", amount: { value: 100 } }),
+      ev({ type: "sports_bet", amount: { value: 50 } }),
+      ev({ type: "casino_win", amount: { value: 180 } }),
+      ev({ type: "sports_settlement", amount: { value: 120 } }),
+      ev({ type: "withdrawal", amount: { value: 200 } }),
+    );
+    const p = await player();
+    expect([p.bet_count, p.bet_total, p.win_total, p.withdrawal_count, p.withdrawal_total]).toEqual([2, "150.00", "300.00", 1, "200.00"]);
+  });
+
   it("is idempotent: a replayed event changes nothing but still yields a ClickHouse row", async () => {
     const deposit = ev({ type: "deposit", amount: { value: 100 } });
     await run(deposit);
@@ -111,5 +123,15 @@ describe("ingest worker", () => {
     ]);
     expect(out.deadLetters.map((d) => d.reason.split(":")[0])).toEqual(["invalid_event", "invalid_event", "unknown_brand"]);
     expect(out.rows).toHaveLength(0);
+  });
+});
+
+describe("poison messages", () => {
+  it("classifies data and query errors as deterministic, connection errors as retryable", async () => {
+    const { isDeterministicDbError } = await import("../src/handler.js");
+    expect(isDeterministicDbError({ code: "42P18" })).toBe(true);
+    expect(isDeterministicDbError({ code: "23505" })).toBe(true);
+    expect(isDeterministicDbError({ code: "08006" })).toBe(false);
+    expect(isDeterministicDbError(new Error("ECONNREFUSED"))).toBe(false);
   });
 });

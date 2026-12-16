@@ -93,6 +93,8 @@ services:
     environment:
       <<: *app-env
       PORT: "3000"
+      # Development only. The back office will use SSO; see apps/api/src/admin/auth.ts.
+      ADMIN_TOKEN: dev-admin-token
     ports: ["3000:3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -104,6 +106,8 @@ services:
     environment:
       <<: *app-env
       RUN_MIGRATIONS: "false"
+      WORKER_CONCURRENCY: "12"
+      PG_POOL_MAX: "24"
     depends_on:
       migrate: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }

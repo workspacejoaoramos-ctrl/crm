@@ -11,6 +11,8 @@ COPY packages/db/package.json packages/db/
 COPY packages/bus/package.json packages/bus/
 COPY packages/messaging/package.json packages/messaging/
 COPY apps/dispatcher/package.json apps/dispatcher/
+COPY apps/simulator/package.json apps/simulator/
+COPY packages/segments/package.json packages/segments/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build && pnpm prune --prod --ignore-scripts

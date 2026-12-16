@@ -42,6 +42,12 @@ export async function handleBatch(pool: Pool, messages: RawMessage[], now = new 
         out.deadLetters.push({ message, reason: "unknown_brand" });
         continue;
       }
+      // Errors caused by the data or the query itself will fail the same way on every retry and
+      // would block the partition forever. Dead-letter them; retry only infrastructure errors.
+      if (isDeterministicDbError(err)) {
+        out.deadLetters.push({ message, reason: `db_error: ${(err as Error).message.slice(0, 300)}` });
+        continue;
+      }
       throw err;
     }
     out.rows.push(toRow(event, now));
@@ -63,4 +69,10 @@ export function toRow(e: CanonicalEvent, receivedAt: Date): EventRow {
     currency: e.amount?.currency ?? "",
     properties: JSON.stringify(e.properties),
   };
+}
+
+/** SQLSTATE classes 22 (data exception), 23 (constraint violation) and 42 (syntax or access rule). */
+export function isDeterministicDbError(err: unknown): boolean {
+  const code = (err as { code?: unknown })?.code;
+  return typeof code === "string" && /^(22|23|42)/.test(code);
 }

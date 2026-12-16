@@ -1,7 +1,12 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { getAdapter, listAdapters, type CanonicalEvent } from "@crm/core";
 import { sendRequestSchema, verifyUnsubscribe, type SendRequest } from "@crm/messaging";
-import type { Pool } from "@crm/db";
+import type { ClickHouseClient, Pool } from "@crm/db";
+import { ZodError } from "zod";
+import { adminAuth } from "./admin/auth.js";
+import { brandRoutes } from "./admin/brands.js";
+import { playerRoutes } from "./admin/players.js";
+import { segmentRoutes } from "./admin/segments.js";
 import { ApiKeyResolver } from "./auth.js";
 import { MAX_BATCH, validateBatch, type Publisher } from "./ingest.js";
 
@@ -10,6 +15,8 @@ export interface AppDeps {
   publish: Publisher;
   publishSend: (requests: SendRequest[]) => Promise<void>;
   unsubscribeSecret: string;
+  ch: ClickHouseClient;
+  adminToken: string;
   logLevel?: string;
 }
 
@@ -27,6 +34,31 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   const keys = new ApiKeyResolver(deps.pool);
 
   app.decorateRequest("brandId", "");
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      return reply
+        .code(400)
+        .send({ error: "invalid_request", issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
+    }
+    if ((err as { code?: string }).code === "23505") {
+      return reply.code(409).send({ error: "conflict", message: "Ya existe un registro con ese nombre" });
+    }
+    const status = (err as { statusCode?: number }).statusCode ?? 500;
+    if (status >= 500) req.log.error(err);
+    return reply.code(status).send({ error: status >= 500 ? "internal_error" : (err as Error).message });
+  });
+
+  // Back-office API. Placeholder auth (see admin/auth.ts).
+  app.register(
+    async (admin) => {
+      admin.addHook("preHandler", adminAuth(deps.adminToken));
+      brandRoutes(admin, deps);
+      segmentRoutes(admin, deps);
+      playerRoutes(admin, deps);
+    },
+    { prefix: "/admin/v1" },
+  );
 
   app.get("/health", async () => {
     await deps.pool.query("SELECT 1");

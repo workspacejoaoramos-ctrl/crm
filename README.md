@@ -21,7 +21,10 @@ jornadas / API ──► Kafka (crm.send.v1) ──► dispatcher ──► regr
                                                 └──► Postgres: cada envio, bloqueio (com motivo) ou adiamento
 ```
 
-Próxima entrega: segmentação; depois Temporal (jornadas).
+Segmentação: condições de perfil (Postgres) e de atividade em janela de tempo (ClickHouse), combinadas em grupos E/OU
+com até 10 níveis; associação materializada em `segment_members`, com quem entrou e quem saiu a cada recálculo.
+
+Próxima entrega: jornadas no Temporal.
 Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), suposições em [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)
 e o contrato de eventos em [docs/EVENTS.md](docs/EVENTS.md).
 
@@ -50,6 +53,19 @@ curl -X POST localhost:3000/v1/messages -H "x-api-key: <chave>" -H "content-type
        "content":{"subject":"Hola {{ player.firstName }}","text":"Tu bono te espera"}}'
 ```
 
+Dados simulados (as plataformas reais ainda não estão integradas): jogadores fictícios com cadastro, consentimentos,
+depósitos, apostas, estornos e autoexclusões, enviados pela API de ingestão real.
+
+```bash
+docker compose run --rm api node apps/simulator/dist/main.js --players 2000 --api http://api:3000 --key <chave>
+```
+
+API do back office (autenticação provisória por token, `ADMIN_TOKEN`; SSO fica para depois):
+
+```bash
+curl -H "authorization: Bearer dev-admin-token" localhost:3000/admin/v1/brands/marca-mx/segments
+```
+
 Importar o REPEP (um telefone por linha, substitui a importação anterior):
 
 ```bash
@@ -58,11 +74,11 @@ docker compose run --rm -v $PWD/repep.csv:/repep.csv dispatcher node apps/dispat
 
 ## Testes
 
-Os testes de integração usam Postgres e Redis reais (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`;
+Os testes de integração usam Postgres, Redis e ClickHouse reais (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`;
 `TEST_REDIS_URL`, padrão `redis://localhost:6379/15`).
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres redis clickhouse
 docker compose exec postgres createdb -U crm crm_test
 pnpm install && pnpm build && pnpm test
 ```
@@ -78,3 +94,5 @@ pnpm install && pnpm build && pnpm test
 | `apps/worker` | Consumidor que aplica eventos ao perfil e grava o histórico |
 | `packages/messaging` | Regras de compliance, janela de envio, rodapé legal, templates Liquid, gateways |
 | `apps/dispatcher` | Orquestrador de envio: único componente que fala com provedores |
+| `packages/segments` | Definição, compilação e avaliação de segmentos |
+| `apps/simulator` | Gerador de dados fictícios da operação |
