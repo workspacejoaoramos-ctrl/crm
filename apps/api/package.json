@@ -1,0 +1,21 @@
+{
+  "name": "@crm/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "create-key": "node dist/create-key.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@crm/bus": "workspace:*",
+    "@crm/core": "workspace:*",
+    "@crm/db": "workspace:*",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": { "@types/node": "^22.19.0", "tsx": "^4.23.16", "typescript": "^5.9.3", "vitest": "^4.1.12" }
+}

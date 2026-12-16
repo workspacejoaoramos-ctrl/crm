@@ -1,0 +1,6 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+onlyBuiltDependencies:
+  - "@confluentinc/kafka-javascript"
+  - esbuild

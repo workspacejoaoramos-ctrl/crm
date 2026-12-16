@@ -1,0 +1,17 @@
+{
+  "name": "@crm/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "migrations", "clickhouse"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "migrate": "node dist/migrate-cli.js"
+  },
+  "dependencies": { "@clickhouse/client": "^1.26.0", "pg": "^8.23.1" },
+  "devDependencies": { "@types/node": "^22.19.0", "@types/pg": "^8.15.6", "typescript": "^5.9.3" }
+}
