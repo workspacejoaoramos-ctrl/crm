@@ -6,7 +6,11 @@ x-app-env: &app-env
   CLICKHOUSE_URL: http://crm:crm@clickhouse:8123/crm
   KAFKA_BROKERS: kafka:9092
   KAFKA_PARTITIONS: "12"
+  REDIS_URL: redis://redis:6379
   LOG_LEVEL: info
+  # Development only. Production must set its own secret.
+  UNSUBSCRIBE_SECRET: dev-unsubscribe-secret-change-me
+  PUBLIC_BASE_URL: http://localhost:3000
 
 services:
   postgres:
@@ -60,6 +64,21 @@ services:
       interval: 3s
       retries: 20
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  # Local mail catcher: every email the CRM sends shows up at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["8025:8025", "1025:1025"]
+
   migrate:
     build: .
     command: ["node", "packages/db/dist/migrate-cli.js"]
@@ -89,7 +108,23 @@ services:
       migrate: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
 
+  dispatcher:
+    build: .
+    command: ["node", "apps/dispatcher/dist/main.js"]
+    environment:
+      <<: *app-env
+      EMAIL_GATEWAY: smtp
+      SMTP_URL: smtp://mailpit:1025
+      EMAIL_FROM: "Marca MX <promos@marca.example>"
+      # SMS aggregator not chosen yet: messages are only logged.
+      SMS_GATEWAY: log
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
+  redis:
   postgres:
   kafka:
   clickhouse:

@@ -9,6 +9,8 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
 COPY packages/bus/package.json packages/bus/
+COPY packages/messaging/package.json packages/messaging/
+COPY apps/dispatcher/package.json apps/dispatcher/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build && pnpm prune --prod --ignore-scripts
