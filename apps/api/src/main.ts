@@ -1,0 +1,36 @@
+import { TOPICS, createKafka, createProducer, ensureTopics, eventKey } from "@crm/bus";
+import { createPool } from "@crm/db";
+import { buildApp } from "./app.js";
+
+const env = (name: string, fallback?: string): string => {
+  const v = process.env[name] ?? fallback;
+  if (v === undefined) throw new Error(`${name} is required`);
+  return v;
+};
+
+const pool = createPool(env("DATABASE_URL"));
+const kafka = createKafka(env("KAFKA_BROKERS", "localhost:9092"), "crm-api");
+await ensureTopics(kafka, Number(env("KAFKA_PARTITIONS", "12")));
+const producer = await createProducer(kafka);
+
+const app = buildApp({
+  pool,
+  logLevel: env("LOG_LEVEL", "info"),
+  publish: async (events) => {
+    await producer.send({
+      topic: TOPICS.events,
+      messages: events.map((e) => ({ key: eventKey(e.brand, e.playerId), value: JSON.stringify(e) })),
+    });
+  },
+});
+
+const shutdown = async () => {
+  await app.close();
+  await producer.disconnect();
+  await pool.end();
+  process.exit(0);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+
+await app.listen({ host: "0.0.0.0", port: Number(env("PORT", "3000")) });

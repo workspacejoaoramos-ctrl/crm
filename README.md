@@ -1,0 +1,57 @@
+# CRM
+
+CRM no-code para uma operação de apostas regulada no México: ingestão de eventos, perfil do jogador,
+segmentação, jornadas visuais e envio multicanal com compliance mexicana embutida no motor.
+
+> Código e documentação técnica em inglês/português; interface do back office e conteúdo para o jogador em espanhol (es-MX).
+
+## Arquitetura
+
+```
+plataformas ──► API de ingestão ──► Kafka (crm.events.v1, chave brand:playerId)
+ (adaptadores)       │                     │
+                     │                     ▼
+                Postgres (chaves)    worker de ingestão ──► Postgres: perfil, consentimento, jogo responsável
+                                           │               (idempotente, tolera fora de ordem e rollback)
+                                           ├──► ClickHouse: histórico completo de eventos (segmentos comportamentais)
+                                           └──► Kafka DLQ (crm.events.dlq.v1): eventos inválidos
+```
+
+Próximas entregas: Redis (limites de envio) e o orquestrador de envio com compliance; Temporal (jornadas).
+Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), suposições em [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md)
+e o contrato de eventos em [docs/EVENTS.md](docs/EVENTS.md).
+
+## Rodar localmente
+
+Requisitos: Docker com Compose. Para desenvolver fora dos containers: Node 22 e pnpm 10.
+
+```bash
+docker compose up -d --build
+# cria a marca e imprime uma chave de API
+docker compose run --rm api node apps/api/dist/create-key.js marca-mx "Marca MX"
+
+curl -X POST localhost:3000/v1/events \
+  -H "x-api-key: <chave>" -H "content-type: application/json" \
+  -d '{"transactionId":"dep-1","brand":"marca-mx","playerId":"p-1","type":"deposit",
+       "occurredAt":"2026-12-16T02:00:00.000Z","amount":{"value":500}}'
+```
+
+## Testes
+
+Os testes de integração usam um Postgres real (`TEST_DATABASE_URL`, padrão `postgres://crm:crm@localhost:5432/crm_test`).
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres createdb -U crm crm_test
+pnpm install && pnpm build && pnpm test
+```
+
+## Estrutura
+
+| Pasta | Conteúdo |
+|---|---|
+| `packages/core` | Contrato canônico de eventos (zod) e camada de adaptadores de plataforma |
+| `packages/db` | Postgres, ClickHouse e migrações |
+| `packages/bus` | Kafka: tópicos, produtor idempotente |
+| `apps/api` | API HTTP de ingestão |
+| `apps/worker` | Consumidor que aplica eventos ao perfil e grava o histórico |
